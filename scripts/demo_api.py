@@ -146,7 +146,9 @@ def main() -> None:
         )
         jid = junta["id"]
         cuentas, ascensor = (p["id"] for p in junta["puntos"])
-        print(f"  Junta {jid} convocada. Notificados: {', '.join(junta['notificados'])}")
+        print(f"  Junta {jid} convocada: {len(junta['notificados'])} vecinos notificados")
+        for email in junta["notificados"]:
+            print(f"    - {email}")
 
         paso("Ana pasa lista; David no asiste y delega en Bruno")
         for nombre in ("Ana", "Bruno", "Carla"):
