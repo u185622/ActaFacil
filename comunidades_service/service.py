@@ -191,5 +191,7 @@ class ComunidadService:
             # Primero se cambia el rol en el auth-service: si falla, aquí no cambia nada.
             self._auth.put(f"/auth/usuarios/{usuario_id}/rol", {"rol": "presidente"}, usuario.token)
             if anterior is not None and not self._es_presidente_en_otra(anterior.id, comunidad):
-                self._auth.put(f"/auth/usuarios/{anterior.id}/rol", {"rol": "vecino"}, usuario.token)
+                self._auth.put(
+                    f"/auth/usuarios/{anterior.id}/rol", {"rol": "vecino"}, usuario.token
+                )
             return comunidad.nombrar_presidente(usuario_id)

@@ -32,7 +32,9 @@ def paso(texto: str) -> None:
 def comprobar(respuesta: httpx.Response, esperado: int) -> dict:
     """Comprueba el código de estado y devuelve el JSON (o sale con el error)."""
     if respuesta.status_code != esperado:
-        print(f"ERROR {respuesta.status_code} en {respuesta.request.method} {respuesta.request.url}")
+        print(
+            f"ERROR {respuesta.status_code} en {respuesta.request.method} {respuesta.request.url}"
+        )
         print(respuesta.text)
         sys.exit(1)
     return respuesta.json() if "json" in respuesta.headers.get("content-type", "") else {}
@@ -132,7 +134,10 @@ def main() -> None:
                     "lugar": "Portal del edificio",
                     "puntos": [
                         {"titulo": "Aprobación de cuentas 2026"},
-                        {"titulo": "Cambio del ascensor", "descripcion": "Presupuesto de 30.000 euros"},
+                        {
+                            "titulo": "Cambio del ascensor",
+                            "descripcion": "Presupuesto de 30.000 euros",
+                        },
                     ],
                 },
                 headers=tokens["Ana"],
@@ -164,10 +169,14 @@ def main() -> None:
 
         paso("Caso de uso 2: votaciones")
         votos = [
-            ("Ana", cuentas, "a_favor", None), ("Bruno", cuentas, "a_favor", None),
-            ("Carla", cuentas, "abstencion", None), ("Bruno", cuentas, "a_favor", "David"),
-            ("Ana", ascensor, "a_favor", None), ("Bruno", ascensor, "en_contra", None),
-            ("Carla", ascensor, "en_contra", None), ("Bruno", ascensor, "en_contra", "David"),
+            ("Ana", cuentas, "a_favor", None),
+            ("Bruno", cuentas, "a_favor", None),
+            ("Carla", cuentas, "abstencion", None),
+            ("Bruno", cuentas, "a_favor", "David"),
+            ("Ana", ascensor, "a_favor", None),
+            ("Bruno", ascensor, "en_contra", None),
+            ("Carla", ascensor, "en_contra", None),
+            ("Bruno", ascensor, "en_contra", "David"),
         ]
         for emisor, punto, sentido, representado in votos:
             cuerpo = {"sentido": sentido}
@@ -175,7 +184,9 @@ def main() -> None:
                 cuerpo["en_nombre_de"] = ids[representado]
             comprobar(
                 http.post(
-                    f"{JUNTAS}/juntas/{jid}/puntos/{punto}/votos", json=cuerpo, headers=tokens[emisor]
+                    f"{JUNTAS}/juntas/{jid}/puntos/{punto}/votos",
+                    json=cuerpo,
+                    headers=tokens[emisor],
                 ),
                 201,
             )
@@ -187,9 +198,11 @@ def main() -> None:
             json={"sentido": "en_contra"},
             headers=tokens["Carla"],
         )
-        print(f"  Carla intenta votar dos veces -> {repetido.status_code}: {repetido.json()['detail']}")
+        detalle = repetido.json()["detail"]
+        print(f"  Carla intenta votar dos veces -> {repetido.status_code}: {detalle}")
         sin_permiso = http.post(f"{JUNTAS}/juntas/{jid}/acta", headers=tokens["Bruno"])
-        print(f"  Bruno intenta generar el acta -> {sin_permiso.status_code}: {sin_permiso.json()['detail']}")
+        detalle = sin_permiso.json()["detail"]
+        print(f"  Bruno intenta generar el acta -> {sin_permiso.status_code}: {detalle}")
 
         paso("Caso de uso 3: Ana cierra la junta y genera el acta")
         acta = comprobar(http.post(f"{JUNTAS}/juntas/{jid}/acta", headers=tokens["Ana"]), 201)

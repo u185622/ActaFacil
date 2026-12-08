@@ -138,7 +138,9 @@ class JuntaService:
         notificados = self.email.enviar_convocatoria(comunidad.obtener_vecinos(), junta)
         return junta, notificados
 
-    def listar_juntas(self, usuario: UsuarioToken, comunidad_id: Optional[int] = None) -> List[Junta]:
+    def listar_juntas(
+        self, usuario: UsuarioToken, comunidad_id: Optional[int] = None
+    ) -> List[Junta]:
         """Juntas de una comunidad, o todas las del usuario si no se indica comunidad."""
         if comunidad_id is not None:
             self._comprobar_acceso_comunidad(usuario, comunidad_id)

@@ -1,3 +1,4 @@
-# Librerías extra para ejecutar las pruebas
+# Librerías extra para ejecutar las pruebas y revisar el estilo
 -r requirements.txt
 pytest==9.2.0
+ruff==0.17.6

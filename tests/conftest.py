@@ -92,7 +92,8 @@ def escenario(sistema: Sistema, admin: Dict[str, str]) -> Escenario:
     Vecinos: ana (1ºA, presidenta), bruno (1ºB) y carla (2ºA).
     """
     r = sistema.comunidades.post(
-        "/comunidades", json={"nombre": "Residencial Olmos", "direccion": "Calle Mayor 1"},
+        "/comunidades",
+        json={"nombre": "Residencial Olmos", "direccion": "Calle Mayor 1"},
         headers=admin,
     )
     assert r.status_code == 201, r.text

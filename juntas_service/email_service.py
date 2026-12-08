@@ -47,12 +47,13 @@ class EmailService:
         orden_del_dia = "\n".join(
             f"  {numero}. {punto.titulo}" for numero, punto in enumerate(junta.puntos, start=1)
         )
+        lugar = junta.lugar or "lugar por confirmar"
         notificados: List[str] = []
         for vecino in vecinos:
             cuerpo = (
                 f"Hola {vecino.nombre}:\n\n"
                 f"Se convoca junta {junta.tipo.value} de la comunidad {junta.comunidad.nombre} "
-                f"el {junta.fecha:%d/%m/%Y} a las {junta.fecha:%H:%M} en {junta.lugar or 'lugar por confirmar'}.\n\n"
+                f"el {junta.fecha:%d/%m/%Y} a las {junta.fecha:%H:%M} en {lugar}.\n\n"
                 f"Orden del día:\n{orden_del_dia}\n\nActaFácil"
             )
             with self._lock:

@@ -4,7 +4,7 @@ import threading
 from itertools import count
 from typing import Dict, List, Optional
 
-from common.hashing import hashear_password
+from common.hashing import comprobar_password, hashear_password
 from common.seguridad import crear_token
 from models.enums import Rol
 from models.errores import (
@@ -16,6 +16,7 @@ from models.errores import (
 from models.usuario import Administrador, Presidente, Usuario, Vecino
 
 LONGITUD_MINIMA_PASSWORD = 8
+_HASH_FICTICIO = hashear_password("contraseña-que-nadie-tiene")
 
 
 class AuthService:
@@ -57,7 +58,10 @@ class AuthService:
         with self._lock:
             self._comprobar_email_libre(email)
             admin = Administrador(
-                next(self._ids), nombre.strip(), email.strip(), hashear_password(password),
+                next(self._ids),
+                nombre.strip(),
+                email.strip(),
+                hashear_password(password),
                 num_colegiado.strip(),
             )
             self._usuarios[admin.id] = admin
@@ -77,15 +81,21 @@ class AuthService:
         self._validar_password(password)
         with self._lock:
             self._comprobar_email_libre(email)
-            vecino = Vecino(next(self._ids), nombre.strip(), email.strip(), hashear_password(password))
+            vecino = Vecino(
+                next(self._ids), nombre.strip(), email.strip(), hashear_password(password)
+            )
             self._usuarios[vecino.id] = vecino
         return vecino
 
     def login(self, email: str, password: str) -> str:
         """Comprueba las credenciales y devuelve un token JWT (RF-01)."""
         usuario = self._buscar_por_email(email)
-        # Mismo mensaje si falla el email o la contraseña, para no dar pistas.
-        if usuario is None or not usuario.verificar_password(password):
+        if usuario is None:
+            # Se calcula un hash igualmente para que la respuesta tarde lo mismo
+            # exista o no el email (así no se puede averiguar qué emails hay).
+            comprobar_password(password, _HASH_FICTICIO)
+            raise PermisoDenegadoError("Email o contraseña incorrectos")
+        if not usuario.verificar_password(password):
             raise PermisoDenegadoError("Email o contraseña incorrectos")
         return self.emitir_token(usuario)
 

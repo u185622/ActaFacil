@@ -156,9 +156,7 @@ def generar_acta(junta_id: int, usuario: UsuarioToken = Depends(solo_presidente)
     return acta_service.generar_acta(usuario, junta_id).to_dict()
 
 
-@app.get(
-    "/juntas/{junta_id}/acta", response_model=ActaOut, tags=["Actas"], summary="Ver el acta"
-)
+@app.get("/juntas/{junta_id}/acta", response_model=ActaOut, tags=["Actas"], summary="Ver el acta")
 def obtener_acta(junta_id: int, usuario: UsuarioToken = Depends(get_usuario_actual)) -> dict:
     """Acta de una junta de mi comunidad (RF-10)."""
     return acta_service.obtener_acta(usuario, junta_id).to_dict()

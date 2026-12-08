@@ -181,9 +181,7 @@ def unirse(datos: UnirseIn, usuario: UsuarioToken = Depends(get_usuario_actual))
     tags=["Vecinos"],
     summary="Listar vecinos",
 )
-def listar_vecinos(
-    comunidad_id: int, usuario: UsuarioToken = Depends(get_usuario_actual)
-) -> list:
+def listar_vecinos(comunidad_id: int, usuario: UsuarioToken = Depends(get_usuario_actual)) -> list:
     """Vecinos con su vivienda y coeficiente. Lo usa también juntas-actas-service."""
     return [v.to_dict() for v in servicio.listar_vecinos(usuario, comunidad_id)]
 

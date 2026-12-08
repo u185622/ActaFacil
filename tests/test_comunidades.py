@@ -20,7 +20,12 @@ def test_solo_un_administrador_crea_comunidades(sistema, admin):
         "/comunidades", json={"nombre": "Pinos", "direccion": "Calle Luna 3"}, headers=vecino
     )
     assert r.status_code == 403
-    assert sistema.comunidades.post("/comunidades", json={"nombre": "Pinos", "direccion": "Calle Luna 3"}).status_code == 401
+    assert (
+        sistema.comunidades.post(
+            "/comunidades", json={"nombre": "Pinos", "direccion": "Calle Luna 3"}
+        ).status_code
+        == 401
+    )
     _crear_comunidad(sistema, admin)
     assert len(sistema.comunidades.get("/comunidades", headers=admin).json()) == 1
 
@@ -28,14 +33,44 @@ def test_solo_un_administrador_crea_comunidades(sistema, admin):
 def test_viviendas_y_coeficientes(sistema, admin):
     cid = _crear_comunidad(sistema, admin)
     ruta = f"/comunidades/{cid}/viviendas"
-    assert sistema.comunidades.post(ruta, json={"piso": "1A", "coeficiente": 60}, headers=admin).status_code == 201
-    assert sistema.comunidades.post(ruta, json={"piso": "1A", "coeficiente": 10}, headers=admin).status_code == 409
-    assert sistema.comunidades.post(ruta, json={"piso": "1B", "coeficiente": 50}, headers=admin).status_code == 400
-    assert sistema.comunidades.post(ruta, json={"piso": "1B", "coeficiente": -1}, headers=admin).status_code == 422
-    assert sistema.comunidades.post(ruta, json={"piso": "1B", "coeficiente": 40}, headers=admin).status_code == 201
+    assert (
+        sistema.comunidades.post(
+            ruta, json={"piso": "1A", "coeficiente": 60}, headers=admin
+        ).status_code
+        == 201
+    )
+    assert (
+        sistema.comunidades.post(
+            ruta, json={"piso": "1A", "coeficiente": 10}, headers=admin
+        ).status_code
+        == 409
+    )
+    assert (
+        sistema.comunidades.post(
+            ruta, json={"piso": "1B", "coeficiente": 50}, headers=admin
+        ).status_code
+        == 400
+    )
+    assert (
+        sistema.comunidades.post(
+            ruta, json={"piso": "1B", "coeficiente": -1}, headers=admin
+        ).status_code
+        == 422
+    )
+    assert (
+        sistema.comunidades.post(
+            ruta, json={"piso": "1B", "coeficiente": 40}, headers=admin
+        ).status_code
+        == 201
+    )
     comunidad = sistema.comunidades.get(f"/comunidades/{cid}", headers=admin).json()
     assert comunidad["coeficiente_total"] == 100
-    assert sistema.comunidades.post("/comunidades/99/viviendas", json={"piso": "1", "coeficiente": 1}, headers=admin).status_code == 404
+    assert (
+        sistema.comunidades.post(
+            "/comunidades/99/viviendas", json={"piso": "1", "coeficiente": 1}, headers=admin
+        ).status_code
+        == 404
+    )
 
 
 def test_otro_administrador_no_gestiona_mi_comunidad(sistema, admin):
@@ -47,16 +82,24 @@ def test_otro_administrador_no_gestiona_mi_comunidad(sistema, admin):
     )
     otro = sistema.login("otro@example.com")
     assert sistema.comunidades.get(f"/comunidades/{cid}", headers=otro).status_code == 403
-    r = sistema.comunidades.post(f"/comunidades/{cid}/viviendas", json={"piso": "1", "coeficiente": 1}, headers=otro)
+    r = sistema.comunidades.post(
+        f"/comunidades/{cid}/viviendas", json={"piso": "1", "coeficiente": 1}, headers=otro
+    )
     assert r.status_code == 403
-    assert sistema.comunidades.post(f"/comunidades/{cid}/invitacion", headers=otro).status_code == 403
+    assert (
+        sistema.comunidades.post(f"/comunidades/{cid}/invitacion", headers=otro).status_code == 403
+    )
     assert sistema.comunidades.get("/comunidades", headers=otro).json() == []
 
 
 def test_invitacion_registro_y_unirse(sistema, admin):
     cid = _crear_comunidad(sistema, admin)
-    v1 = sistema.comunidades.post(f"/comunidades/{cid}/viviendas", json={"piso": "1A", "coeficiente": 50}, headers=admin).json()["id"]
-    v2 = sistema.comunidades.post(f"/comunidades/{cid}/viviendas", json={"piso": "1B", "coeficiente": 50}, headers=admin).json()["id"]
+    v1 = sistema.comunidades.post(
+        f"/comunidades/{cid}/viviendas", json={"piso": "1A", "coeficiente": 50}, headers=admin
+    ).json()["id"]
+    v2 = sistema.comunidades.post(
+        f"/comunidades/{cid}/viviendas", json={"piso": "1B", "coeficiente": 50}, headers=admin
+    ).json()["id"]
     invitacion = sistema.comunidades.post(f"/comunidades/{cid}/invitacion", headers=admin).json()
     codigo = invitacion["codigo"]
     assert invitacion["enlace"].endswith(f"/invitaciones/{codigo}")
@@ -81,17 +124,44 @@ def test_invitacion_registro_y_unirse(sistema, admin):
     # El email ya existe en el auth-service: el error 409 se propaga
     r = sistema.comunidades.post(
         f"/invitaciones/{codigo}/registro",
-        json={"vivienda_id": v2, "nombre": "Ana 2", "email": "ana@example.com", "password": PASSWORD},
+        json={
+            "vivienda_id": v2,
+            "nombre": "Ana 2",
+            "email": "ana@example.com",
+            "password": PASSWORD,
+        },
     )
     assert r.status_code == 409
 
     # Usuario ya registrado que se une con el código
-    sistema.auth.post("/auth/registro", json={"nombre": "Bea", "email": "bea@example.com", "password": PASSWORD})
+    sistema.auth.post(
+        "/auth/registro", json={"nombre": "Bea", "email": "bea@example.com", "password": PASSWORD}
+    )
     bea = sistema.login("bea@example.com")
-    assert sistema.comunidades.post("/comunidades/unirse", json={"codigo": "x" * 10, "vivienda_id": v2}, headers=bea).status_code == 404
-    assert sistema.comunidades.post("/comunidades/unirse", json={"codigo": codigo, "vivienda_id": v2}, headers=bea).status_code == 201
-    assert sistema.comunidades.post("/comunidades/unirse", json={"codigo": codigo, "vivienda_id": v2}, headers=bea).status_code == 409
-    assert sistema.comunidades.post("/comunidades/unirse", json={"codigo": codigo, "vivienda_id": v2}, headers=admin).status_code == 403
+    assert (
+        sistema.comunidades.post(
+            "/comunidades/unirse", json={"codigo": "x" * 10, "vivienda_id": v2}, headers=bea
+        ).status_code
+        == 404
+    )
+    assert (
+        sistema.comunidades.post(
+            "/comunidades/unirse", json={"codigo": codigo, "vivienda_id": v2}, headers=bea
+        ).status_code
+        == 201
+    )
+    assert (
+        sistema.comunidades.post(
+            "/comunidades/unirse", json={"codigo": codigo, "vivienda_id": v2}, headers=bea
+        ).status_code
+        == 409
+    )
+    assert (
+        sistema.comunidades.post(
+            "/comunidades/unirse", json={"codigo": codigo, "vivienda_id": v2}, headers=admin
+        ).status_code
+        == 403
+    )
 
     vecinos = sistema.comunidades.get(f"/comunidades/{cid}/vecinos", headers=bea).json()
     assert {v["nombre"] for v in vecinos} == {"Ana", "Bea"}
@@ -103,10 +173,20 @@ def test_invitacion_registro_y_unirse(sistema, admin):
 
 
 def test_un_vecino_ajeno_no_ve_la_comunidad(sistema, escenario):
-    sistema.auth.post("/auth/registro", json={"nombre": "Zoe", "email": "zoe@example.com", "password": PASSWORD})
+    sistema.auth.post(
+        "/auth/registro", json={"nombre": "Zoe", "email": "zoe@example.com", "password": PASSWORD}
+    )
     zoe = sistema.login("zoe@example.com")
-    assert sistema.comunidades.get(f"/comunidades/{escenario.comunidad_id}", headers=zoe).status_code == 403
-    assert sistema.comunidades.get(f"/comunidades/{escenario.comunidad_id}/vecinos", headers=zoe).status_code == 403
+    assert (
+        sistema.comunidades.get(f"/comunidades/{escenario.comunidad_id}", headers=zoe).status_code
+        == 403
+    )
+    assert (
+        sistema.comunidades.get(
+            f"/comunidades/{escenario.comunidad_id}/vecinos", headers=zoe
+        ).status_code
+        == 403
+    )
 
 
 def test_nombrar_presidente_actualiza_el_rol_en_auth(sistema, escenario):
@@ -114,19 +194,41 @@ def test_nombrar_presidente_actualiza_el_rol_en_auth(sistema, escenario):
     cid = escenario.comunidad_id
     comunidad = sistema.comunidades.get(f"/comunidades/{cid}", headers=admin).json()
     assert comunidad["presidente_id"] == escenario.ids["ana"]
-    assert sistema.auth.get("/auth/me", headers=escenario.tokens["ana"]).json()["rol"] == "presidente"
+    assert (
+        sistema.auth.get("/auth/me", headers=escenario.tokens["ana"]).json()["rol"] == "presidente"
+    )
 
     # Se nombra a Bruno: Ana vuelve a ser vecina en los dos servicios
-    r = sistema.comunidades.put(f"/comunidades/{cid}/presidente", json={"usuario_id": escenario.ids["bruno"]}, headers=admin)
+    r = sistema.comunidades.put(
+        f"/comunidades/{cid}/presidente", json={"usuario_id": escenario.ids["bruno"]}, headers=admin
+    )
     assert r.status_code == 200 and r.json()["rol"] == "presidente"
     assert sistema.auth.get("/auth/me", headers=escenario.tokens["ana"]).json()["rol"] == "vecino"
-    assert sistema.auth.get("/auth/me", headers=escenario.tokens["bruno"]).json()["rol"] == "presidente"
-    roles = {v["nombre"]: v["rol"] for v in sistema.comunidades.get(f"/comunidades/{cid}/vecinos", headers=admin).json()}
+    assert (
+        sistema.auth.get("/auth/me", headers=escenario.tokens["bruno"]).json()["rol"]
+        == "presidente"
+    )
+    roles = {
+        v["nombre"]: v["rol"]
+        for v in sistema.comunidades.get(f"/comunidades/{cid}/vecinos", headers=admin).json()
+    }
     assert roles == {"Ana": "vecino", "Bruno": "presidente", "Carla": "vecino"}
 
     # Errores: no es vecino de la comunidad, o quien lo pide no es el administrador
-    assert sistema.comunidades.put(f"/comunidades/{cid}/presidente", json={"usuario_id": 999}, headers=admin).status_code == 404
-    assert sistema.comunidades.put(f"/comunidades/{cid}/presidente", json={"usuario_id": escenario.ids["ana"]}, headers=escenario.tokens["bruno"]).status_code == 403
+    assert (
+        sistema.comunidades.put(
+            f"/comunidades/{cid}/presidente", json={"usuario_id": 999}, headers=admin
+        ).status_code
+        == 404
+    )
+    assert (
+        sistema.comunidades.put(
+            f"/comunidades/{cid}/presidente",
+            json={"usuario_id": escenario.ids["ana"]},
+            headers=escenario.tokens["bruno"],
+        ).status_code
+        == 403
+    )
 
 
 def test_si_auth_no_responde_se_devuelve_503(sistema, escenario):
@@ -148,5 +250,7 @@ def test_si_auth_no_responde_se_devuelve_503(sistema, escenario):
     )
     assert r.status_code == 503
     # No ha cambiado nada: Ana sigue siendo la presidenta
-    comunidad = sistema.comunidades.get(f"/comunidades/{escenario.comunidad_id}", headers=escenario.tokens["admin"]).json()
+    comunidad = sistema.comunidades.get(
+        f"/comunidades/{escenario.comunidad_id}", headers=escenario.tokens["admin"]
+    ).json()
     assert comunidad["presidente_id"] == escenario.ids["ana"]

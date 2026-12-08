@@ -1,6 +1,6 @@
 """Pruebas del auth-service y de la seguridad JWT."""
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import jwt
 
@@ -53,19 +53,34 @@ def test_rutas_protegidas_sin_token_o_con_token_falso(sistema):
     assert sistema.auth.get("/auth/me", headers=falso).status_code == 401
     # Token firmado con otro secreto
     ajeno = jwt.encode(
-        {"sub": "1", "nombre": "x", "email": "x@example.com", "rol": "administrador",
-         "iat": datetime.now(timezone.utc), "exp": datetime.now(timezone.utc) + timedelta(hours=1)},
+        {
+            "sub": "1",
+            "nombre": "x",
+            "email": "x@example.com",
+            "rol": "administrador",
+            "iat": datetime.now(UTC),
+            "exp": datetime.now(UTC) + timedelta(hours=1),
+        },
         "otro-secreto-de-al-menos-32-caracteres!!",
         algorithm="HS256",
     )
-    assert sistema.auth.get("/auth/me", headers={"Authorization": f"Bearer {ajeno}"}).status_code == 401
+    assert (
+        sistema.auth.get("/auth/me", headers={"Authorization": f"Bearer {ajeno}"}).status_code
+        == 401
+    )
 
 
 def test_token_caducado_da_401(sistema):
-    antes = datetime.now(timezone.utc) - timedelta(hours=2)
+    antes = datetime.now(UTC) - timedelta(hours=2)
     caducado = jwt.encode(
-        {"sub": "1", "nombre": "x", "email": "x@example.com", "rol": "administrador",
-         "iat": antes, "exp": antes + timedelta(minutes=1)},
+        {
+            "sub": "1",
+            "nombre": "x",
+            "email": "x@example.com",
+            "rol": "administrador",
+            "iat": antes,
+            "exp": antes + timedelta(minutes=1),
+        },
         config.JWT_SECRET,
         algorithm="HS256",
     )
@@ -76,14 +91,19 @@ def test_token_caducado_da_401(sistema):
 
 def test_solo_admin_lista_usuarios_y_crea_admins(sistema, admin):
     sistema.auth.post(
-        "/auth/registro", json={"nombre": "Lucía", "email": "lucia@example.com", "password": PASSWORD}
+        "/auth/registro",
+        json={"nombre": "Lucía", "email": "lucia@example.com", "password": PASSWORD},
     )
     vecino = sistema.login("lucia@example.com")
     assert sistema.auth.get("/auth/usuarios", headers=vecino).status_code == 403
     assert len(sistema.auth.get("/auth/usuarios", headers=admin).json()) == 2
 
-    nuevo = {"nombre": "Admin 2", "email": "admin2@example.com", "password": PASSWORD,
-             "num_colegiado": "MAD-2"}
+    nuevo = {
+        "nombre": "Admin 2",
+        "email": "admin2@example.com",
+        "password": PASSWORD,
+        "num_colegiado": "MAD-2",
+    }
     assert sistema.auth.post("/auth/administradores", json=nuevo, headers=vecino).status_code == 403
     r = sistema.auth.post("/auth/administradores", json=nuevo, headers=admin)
     assert r.status_code == 201 and r.json()["rol"] == "administrador"

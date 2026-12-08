@@ -100,7 +100,9 @@ class Administrador(Usuario):
     def invitar_vecinos(self, c: Comunidad) -> str:
         """Genera el código de invitación de una comunidad que gestiona este administrador."""
         if c.administrador_id != self.id:
-            raise PermisoDenegadoError("Solo el administrador de la comunidad puede invitar vecinos")
+            raise PermisoDenegadoError(
+                "Solo el administrador de la comunidad puede invitar vecinos"
+            )
         return c.generar_invitacion()
 
     def to_dict(self) -> dict:
@@ -218,9 +220,7 @@ class Presidente(Vecino):
         if j.comunidad is not self._comunidad():
             raise PermisoDenegadoError("La junta no pertenece a la comunidad que presides")
 
-    def convocar_junta(
-        self, id: int, fecha: datetime, tipo: TipoJunta, lugar: str = ""
-    ) -> Junta:
+    def convocar_junta(self, id: int, fecha: datetime, tipo: TipoJunta, lugar: str = "") -> Junta:
         """Convoca una junta en su comunidad. Los puntos se añaden después con añadir_punto."""
         comunidad = self._comunidad()
         if comunidad.presidente != self:

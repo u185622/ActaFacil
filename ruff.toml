@@ -1,0 +1,17 @@
+line-length = 100
+target-version = "py312"
+
+[lint]
+select = ["E", "F", "W", "I", "B", "UP", "N", "S", "SIM"]
+ignore = [
+    "B008",   # Depends()/Query() en los argumentos es lo normal en FastAPI
+    "N802", "N803",  # se respetan los nombres del diagrama de clases (añadir_punto...)
+    "N818",   # las excepciones del dominio siguen el patrón ...Error en español
+    "S101",   # assert en los tests
+    "S105",   # "bearer" no es una contraseña
+    "UP006", "UP007", "UP035", "UP042", "UP045",  # se mantienen los tipos de typing por claridad
+]
+
+[lint.per-file-ignores]
+"tests/*" = ["S106", "E501"]
+"scripts/*" = ["S105"]

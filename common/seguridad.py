@@ -6,7 +6,7 @@ verificar el token por su cuenta sin preguntar al auth-service en cada petición
 """
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Callable
 
 import jwt
@@ -37,7 +37,7 @@ class UsuarioToken:
 
 def crear_token(usuario_id: int, nombre: str, email: str, rol: Rol) -> str:
     """Crea un token JWT firmado que caduca a los JWT_EXPIRE_MINUTES minutos."""
-    ahora = datetime.now(timezone.utc)
+    ahora = datetime.now(UTC)
     claims = {
         "sub": str(usuario_id),
         "nombre": nombre,

@@ -133,9 +133,7 @@ def crear_administrador(datos: AdministradorIn, _: UsuarioToken = Depends(solo_a
     tags=["Usuarios"],
     summary="Cambiar el rol de un vecino (administrador)",
 )
-def cambiar_rol(
-    usuario_id: int, datos: CambioRolIn, _: UsuarioToken = Depends(solo_admin)
-) -> dict:
+def cambiar_rol(usuario_id: int, datos: CambioRolIn, _: UsuarioToken = Depends(solo_admin)) -> dict:
     """Convierte a un vecino en presidente o al revés.
 
     Lo llama comunidades-service al nombrar presidente. El usuario tiene que

@@ -27,7 +27,11 @@ def comunidad() -> Comunidad:
     """Comunidad con tres viviendas (50/30/20 %), un vecino en cada una y presidenta."""
     admin = Administrador(1, "Admin", "admin@example.com")
     c = admin.crear_comunidad(1, "Olmos", "Calle Mayor 1")
-    for id_, piso, coef, nombre in [(1, "1A", 50, "Ana"), (2, "1B", 30, "Bruno"), (3, "2A", 20, "Carla")]:
+    for id_, piso, coef, nombre in [
+        (1, "1A", 50, "Ana"),
+        (2, "1B", 30, "Bruno"),
+        (3, "2A", 20, "Carla"),
+    ]:
         v = Vivienda(id_, piso, coef)
         c.añadir_vivienda(v)
         v.añadir_vecino(Vecino(10 + id_, nombre, f"{nombre.lower()}@example.com"))
@@ -103,7 +107,9 @@ def test_nombrar_presidente_cesa_al_anterior(comunidad: Comunidad):
 def test_flujo_completo_de_una_junta(comunidad: Comunidad):
     presidenta = comunidad.presidente
     bruno, carla = comunidad.buscar_vecino(12), comunidad.buscar_vecino(13)
-    junta = presidenta.convocar_junta(1, datetime.now() + timedelta(days=1), TipoJunta.ORDINARIA, "Portal")
+    junta = presidenta.convocar_junta(
+        1, datetime.now() + timedelta(days=1), TipoJunta.ORDINARIA, "Portal"
+    )
     punto = junta.añadir_punto(1, "Pintar fachada")
 
     presidenta.registrar_asistencia(junta, presidenta)
