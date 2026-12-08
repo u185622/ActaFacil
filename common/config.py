@@ -5,6 +5,14 @@ import os
 
 logger = logging.getLogger("actafacil")
 
+# Los mensajes de la aplicación (p. ej. los emails) se ven en la consola y en `docker logs`.
+if not logger.handlers:
+    _manejador = logging.StreamHandler()
+    _manejador.setFormatter(logging.Formatter("%(levelname)s:     %(name)s - %(message)s"))
+    logger.addHandler(_manejador)
+logger.setLevel(os.getenv("LOG_LEVEL", "INFO").upper())
+logger.propagate = False
+
 _SECRETO_DESARROLLO = "secreto-de-desarrollo-cambiar-en-produccion-0123456789"
 
 
