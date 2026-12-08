@@ -61,13 +61,15 @@ class Acta:
         """Redacta el texto del acta con todos los datos que exige la ley."""
         junta = self.__junta
         comunidad = junta.comunidad
+        convocante = (
+            f"{junta.convocada_por.nombre} (presidente)" if junta.convocada_por else "No indicado"
+        )
         lineas: List[str] = [
             f"ACTA DE LA JUNTA {junta.tipo.value.upper()} DE PROPIETARIOS",
             f"Comunidad: {comunidad.nombre} ({comunidad.direccion})",
             f"Fecha y hora: {junta.fecha:%d/%m/%Y %H:%M}",
             f"Lugar: {junta.lugar or 'No indicado'}",
-            f"Convocada por: {junta.convocada_por.nombre if junta.convocada_por else 'No indicado'}"
-            " (presidente)",
+            f"Convocada por: {convocante}",
             "",
             _TITULOS[0],
         ]
