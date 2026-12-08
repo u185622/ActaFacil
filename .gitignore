@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Entornos virtuales
+.venv/
+venv/
+env/
+
+# Variables de entorno y secretos
+.env
+
+# Ficheros generados
+actas_generadas/
+*.pdf
+
+# Editores y sistema
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
