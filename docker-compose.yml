@@ -1,0 +1,52 @@
+# Levanta los tres microservicios de ActaFácil: docker compose up --build
+#   auth-service         -> http://localhost:8001/docs
+#   comunidades-service  -> http://localhost:8002/docs
+#   juntas-actas-service -> http://localhost:8003/docs
+# Dentro de la red de Docker cada servicio llama a los demás por su nombre.
+
+x-comun: &comun
+  build: .
+  image: actafacil:latest
+  restart: unless-stopped
+  environment: &entorno
+    JWT_SECRET: ${JWT_SECRET:-secreto-de-desarrollo-cambiar-en-produccion-0123456789}
+    JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-60}
+    AUTH_URL: http://auth-service:8000
+    COMUNIDADES_URL: http://comunidades-service:8000
+    LOGIN_URL: http://localhost:8001/auth/login
+    INVITACION_URL_BASE: http://localhost:8002
+
+services:
+  auth-service:
+    <<: *comun
+    environment:
+      <<: *entorno
+      SERVICE: auth_service
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@actafacil.es}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin1234}
+      ADMIN_NOMBRE: ${ADMIN_NOMBRE:-Administración de Fincas}
+      ADMIN_NUM_COLEGIADO: ${ADMIN_NUM_COLEGIADO:-MAD-0001}
+    ports:
+      - "8001:8000"
+
+  comunidades-service:
+    <<: *comun
+    environment:
+      <<: *entorno
+      SERVICE: comunidades_service
+    ports:
+      - "8002:8000"
+    depends_on:
+      auth-service:
+        condition: service_healthy
+
+  juntas-actas-service:
+    <<: *comun
+    environment:
+      <<: *entorno
+      SERVICE: juntas_service
+    ports:
+      - "8003:8000"
+    depends_on:
+      comunidades-service:
+        condition: service_healthy
