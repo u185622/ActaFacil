@@ -22,6 +22,7 @@ COPY common/ common/
 COPY auth_service/ auth_service/
 COPY comunidades_service/ comunidades_service/
 COPY juntas_service/ juntas_service/
+COPY web_service/ web_service/
 
 # Usuario sin privilegios: el contenedor no corre como root.
 RUN useradd --create-home --uid 1000 appuser

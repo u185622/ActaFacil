@@ -25,6 +25,10 @@ se pasa el acta a limpio. ActaFácil lo automatiza:
 La solución está dividida en tres microservicios REST hechos con **FastAPI**. Cada uno tiene una
 única responsabilidad, guarda sus propios datos y habla con los demás por HTTP con JSON.
 
+Además hay un cuarto servicio, **web** (:8080), con una interfaz web básica en HTML y
+JavaScript. No tiene lógica ni datos: solo entrega la página, y es el navegador el que llama a las
+tres APIs con el token del usuario.
+
 ```
                      ┌──────────────────────┐
   cliente ──login──► │ auth-service  :8001  │  usuarios, contraseñas (hash), JWT y roles
@@ -58,11 +62,12 @@ common/                 Código compartido: JWT, hash de contraseñas, configura
 auth_service/           service.py (AuthService), schemas.py, main.py (API)
 comunidades_service/    service.py (ComunidadService), schemas.py, main.py (API)
 juntas_service/         service.py (JuntaService, ActaService), email_service.py, schemas.py, main.py
+web_service/            Interfaz web: main.py sirve static/ (index.html, app.js, estilos.css)
 tests/                  Pruebas con pytest (dominio, cada servicio y flujo completo)
 scripts/demo_api.py     Demo completa por HTTP contra los servicios en marcha
 demo_consola.py         Demo por consola de las clases del dominio (sin API)
 Dockerfile              Imagen de los microservicios
-docker-compose.yml      Levanta los tres servicios conectados
+docker-compose.yml      Levanta los cuatro servicios conectados
 ```
 
 Igual que en las prácticas: en `models/` están las clases, en `service.py` la lógica de negocio,
@@ -76,8 +81,9 @@ y `schemas.py` + `main.py` definen la API REST.
 docker compose up --build
 ```
 
-| Servicio            | Documentación interactiva      |
+| Servicio            | Dirección                      |
 |---------------------|--------------------------------|
+| **interfaz web**    | **http://localhost:8080**      |
 | auth-service        | http://localhost:8001/docs     |
 | comunidades-service | http://localhost:8002/docs     |
 | juntas-actas        | http://localhost:8003/docs     |
@@ -97,16 +103,28 @@ pip install -r requirements-dev.txt
 uvicorn auth_service.main:app --port 8001
 uvicorn comunidades_service.main:app --port 8002
 uvicorn juntas_service.main:app --port 8003
+uvicorn web_service.main:app --port 8080
 ```
 
 (cada `uvicorn` en una terminal distinta, desde la carpeta del repositorio).
+
+### Interfaz web
+
+En http://localhost:8080 cada usuario ve lo que le corresponde según su rol:
+
+- **Administrador**: crea comunidades y viviendas, genera el enlace de invitación y nombra presidente.
+- **Vecino**: se registra desde el enlace, delega su voto si no va a ir y vota con botones.
+- **Presidente**: convoca la junta, pasa lista y la cierra generando el acta.
+- Todos pueden ver el acta y descargarla en PDF.
+
+La sesión se guarda por pestaña, así que en una demo se puede abrir una pestaña por usuario.
 
 ### Demo y pruebas
 
 ```bash
 python scripts/demo_api.py   # con los servicios en marcha: recorre todo el flujo y guarda el acta en PDF
 python demo_consola.py       # solo las clases del dominio, sin API
-python -m pytest             # 39 pruebas
+python -m pytest             # 43 pruebas
 ```
 
 ## Endpoints principales

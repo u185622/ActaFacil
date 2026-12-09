@@ -1,4 +1,5 @@
-# Levanta los tres microservicios de ActaFácil: docker compose up --build
+# Levanta ActaFácil completo: docker compose up --build
+#   web (interfaz)       -> http://localhost:8080
 #   auth-service         -> http://localhost:8001/docs
 #   comunidades-service  -> http://localhost:8002/docs
 #   juntas-actas-service -> http://localhost:8003/docs
@@ -15,7 +16,8 @@ x-comun: &comun
     AUTH_URL: http://auth-service:8000
     COMUNIDADES_URL: http://comunidades-service:8000
     LOGIN_URL: http://localhost:8001/auth/login
-    INVITACION_URL_BASE: http://localhost:8002
+    # El enlace de invitación abre el formulario de registro de la interfaz web.
+    INVITACION_URL: http://localhost:8080/?invitacion={codigo}
 
 services:
   auth-service:
@@ -50,4 +52,19 @@ services:
       - "8003:8000"
     depends_on:
       comunidades-service:
+        condition: service_healthy
+
+  # Interfaz web: solo sirve la página; el navegador llama a las tres APIs de arriba.
+  web:
+    <<: *comun
+    environment:
+      <<: *entorno
+      SERVICE: web_service
+      PUBLIC_AUTH_URL: http://localhost:8001
+      PUBLIC_COMUNIDADES_URL: http://localhost:8002
+      PUBLIC_JUNTAS_URL: http://localhost:8003
+    ports:
+      - "8080:8000"
+    depends_on:
+      juntas-actas-service:
         condition: service_healthy

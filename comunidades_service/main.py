@@ -122,7 +122,7 @@ def listar_viviendas(
 def generar_invitacion(comunidad_id: int, usuario: UsuarioToken = Depends(solo_admin)) -> dict:
     """Genera un código nuevo (el anterior deja de valer) y el enlace para compartir (RF-03)."""
     codigo = servicio.generar_invitacion(usuario, comunidad_id)
-    return {"codigo": codigo, "enlace": f"{config.INVITACION_URL_BASE}/invitaciones/{codigo}"}
+    return {"codigo": codigo, "enlace": config.INVITACION_URL.replace("{codigo}", codigo)}
 
 
 @app.get(

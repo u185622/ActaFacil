@@ -151,12 +151,16 @@ class PuntoOrdenDia:
         return {**resultado, "votos_emitidos": len(self.votos), "aprobado": aprobado}
 
     def to_dict(self) -> dict:
-        """Devuelve los datos del punto y su resultado provisional."""
+        """Devuelve los datos del punto, su resultado provisional y quién ha votado ya.
+
+        Los votos no son secretos: el acta recoge quién votó qué (art. 19 LPH).
+        """
         return {
             "id": self.id,
             "titulo": self.titulo,
             "descripcion": self.descripcion,
             "resultado": self.calcular_resultado(),
+            "votantes": [voto.vecino.id for voto in self.votos],
         }
 
 

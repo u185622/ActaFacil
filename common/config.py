@@ -34,8 +34,13 @@ COMUNIDADES_URL: str = _leer("COMUNIDADES_URL", "http://localhost:8002").rstrip(
 # Dirección pública del login, la usa el botón "Authorize" de la documentación /docs.
 LOGIN_URL: str = _leer("LOGIN_URL", "http://localhost:8001/auth/login")
 
-# Dirección pública de comunidades-service, para construir los enlaces de invitación.
-INVITACION_URL_BASE: str = _leer("INVITACION_URL_BASE", "http://localhost:8002").rstrip("/")
+# Plantilla del enlace de invitación. Con la interfaz web apunta a su formulario de registro.
+INVITACION_URL: str = _leer("INVITACION_URL", "http://localhost:8002/invitaciones/{codigo}")
+
+# Direcciones públicas de las APIs, las que usa el navegador desde la interfaz web.
+PUBLIC_AUTH_URL: str = _leer("PUBLIC_AUTH_URL", "http://localhost:8001").rstrip("/")
+PUBLIC_COMUNIDADES_URL: str = _leer("PUBLIC_COMUNIDADES_URL", "http://localhost:8002").rstrip("/")
+PUBLIC_JUNTAS_URL: str = _leer("PUBLIC_JUNTAS_URL", "http://localhost:8003").rstrip("/")
 
 # Administrador de fincas inicial que crea el auth-service al arrancar.
 ADMIN_EMAIL: str = _leer("ADMIN_EMAIL", "admin@actafacil.es")

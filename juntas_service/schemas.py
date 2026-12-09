@@ -78,6 +78,7 @@ class PuntoOut(BaseModel):
     titulo: str
     descripcion: str
     resultado: ResultadoOut
+    votantes: List[int] = []
 
 
 class ResultadoPuntoOut(ResultadoOut):

@@ -291,3 +291,16 @@ def test_si_comunidades_no_responde_se_devuelve_503(sistema, escenario):
     r = sistema.juntas.post("/juntas", json=datos, headers=escenario.tokens["ana"])
     assert r.status_code == 503
     assert "comunidades-service" in r.json()["detail"]
+
+
+def test_la_junta_indica_quien_ha_votado_cada_punto(sistema, escenario, junta):
+    jid = junta["id"]
+    p1 = junta["puntos"][0]["id"]
+    ana = escenario.tokens["ana"]
+    _asistencia(sistema, jid, escenario.ids["ana"], ana)
+    _votar(sistema, jid, p1, ana, "a_favor")
+    puntos = sistema.juntas.get(f"/juntas/{jid}", headers=escenario.tokens["bruno"]).json()[
+        "puntos"
+    ]
+    assert puntos[0]["votantes"] == [escenario.ids["ana"]]
+    assert puntos[1]["votantes"] == []
