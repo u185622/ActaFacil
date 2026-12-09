@@ -8,10 +8,10 @@ que se vota son los del momento de la convocatoria y el resto de operaciones
 
 import threading
 from datetime import datetime
-from itertools import count
 from typing import Dict, List, Optional, Tuple
 
 from common.cliente_http import ClienteServicio
+from common.persistencia import Almacen, Contador
 from common.seguridad import UsuarioToken
 from juntas_service.email_service import EmailService
 from models.acta import Acta
@@ -29,15 +29,38 @@ from models.usuario import Presidente, Vecino
 class JuntaService:
     """Convoca juntas, registra la asistencia, las delegaciones y los votos."""
 
-    def __init__(self, comunidades: ClienteServicio, email: EmailService) -> None:
-        """Recibe el cliente HTTP de comunidades-service y el servicio de email."""
+    def __init__(
+        self, comunidades: ClienteServicio, email: EmailService, almacen: Optional[Almacen] = None
+    ) -> None:
+        """Recibe el cliente de comunidades-service y el de email, y carga las juntas guardadas."""
         self._comunidades = comunidades
         self.email = email
+        self._almacen = almacen or Almacen("juntas")
         self._juntas: Dict[int, Junta] = {}
-        self._ids_junta = count(1)
-        self._ids_punto = count(1)
-        self._ids_voto = count(1)
+        self._ids_junta = Contador()
+        self._ids_punto = Contador()
+        self._ids_voto = Contador()
+        self.ids_acta = Contador()  # Lo usa ActaService
         self.lock = threading.RLock()  # Lo comparte ActaService
+        estado = self._almacen.cargar()
+        if estado:
+            self._juntas = estado["juntas"]
+            self._ids_junta = estado["ids_junta"]
+            self._ids_punto = estado["ids_punto"]
+            self._ids_voto = estado["ids_voto"]
+            self.ids_acta = estado["ids_acta"]
+
+    def guardar(self) -> None:
+        """Guarda en disco todas las juntas con sus votos y actas (tras cada cambio)."""
+        self._almacen.guardar(
+            {
+                "juntas": self._juntas,
+                "ids_junta": self._ids_junta,
+                "ids_punto": self._ids_punto,
+                "ids_voto": self._ids_voto,
+                "ids_acta": self.ids_acta,
+            }
+        )
 
     # ----- Utilidades internas -------------------------------------------------
 
@@ -129,12 +152,15 @@ class JuntaService:
             raise PermisoDenegadoError("No eres el presidente de esta comunidad")
 
         with self.lock:
-            junta = presidente.convocar_junta(next(self._ids_junta), fecha, TipoJunta(tipo), lugar)
+            junta = presidente.convocar_junta(
+                self._ids_junta.siguiente(), fecha, TipoJunta(tipo), lugar
+            )
             for punto in puntos:
                 junta.añadir_punto(
-                    next(self._ids_punto), punto["titulo"], punto.get("descripcion", "")
+                    self._ids_punto.siguiente(), punto["titulo"], punto.get("descripcion", "")
                 )
             self._juntas[junta.id] = junta
+            self.guardar()
         notificados = self.email.enviar_convocatoria(comunidad.obtener_vecinos(), junta)
         return junta, notificados
 
@@ -164,6 +190,7 @@ class JuntaService:
             presidente = self._presidente_de(usuario, junta)
             vecino = junta.comunidad.buscar_vecino(vecino_id)
             presidente.registrar_asistencia(junta, vecino)
+            self.guardar()
         return junta
 
     def delegar_voto(self, usuario: UsuarioToken, junta_id: int, delegado_id: int) -> Junta:
@@ -173,6 +200,7 @@ class JuntaService:
             representado = self._vecino_de(usuario, junta)
             delegado = junta.comunidad.buscar_vecino(delegado_id)
             junta.delegar_voto(representado, delegado)
+            self.guardar()
         return junta
 
     def votar(
@@ -194,9 +222,11 @@ class JuntaService:
             titular = None
             if en_nombre_de is not None:
                 titular = junta.comunidad.buscar_vecino(en_nombre_de)
-            return junta.votar(
-                emisor, punto_id, SentidoVoto(sentido), next(self._ids_voto), titular
+            voto = junta.votar(
+                emisor, punto_id, SentidoVoto(sentido), self._ids_voto.siguiente(), titular
             )
+            self.guardar()
+            return voto
 
     def resultado_punto(self, usuario: UsuarioToken, junta_id: int, punto_id: int) -> dict:
         """RF-08: resultado ponderado de un punto (provisional mientras la junta siga abierta)."""
@@ -218,13 +248,14 @@ class ActaService:
     def __init__(self, juntas: JuntaService) -> None:
         """Trabaja sobre las juntas que guarda JuntaService."""
         self._juntas = juntas
-        self._ids_acta = count(1)
 
     def generar_acta(self, usuario: UsuarioToken, junta_id: int) -> Acta:
         """El presidente cierra la junta, se calculan los resultados y se crea el acta."""
         with self._juntas.lock:
             junta, presidente = self._juntas.buscar_para_presidente(usuario, junta_id)
-            return presidente.generar_acta(junta, next(self._ids_acta))
+            acta = presidente.generar_acta(junta, self._juntas.ids_acta.siguiente())
+            self._juntas.guardar()
+            return acta
 
     def obtener_acta(self, usuario: UsuarioToken, junta_id: int) -> Acta:
         """Devuelve el acta de una junta visible para el usuario."""

@@ -58,7 +58,8 @@ models/                 Clases del dominio (diagrama de clases de la Entrega 1),
   acta.py               Acta (con exportar_pdf)
   enums.py              TipoJunta, SentidoVoto, Rol
   errores.py            Excepciones del dominio
-common/                 Código compartido: JWT, hash de contraseñas, configuración, errores HTTP
+common/                 Código compartido: JWT, hash de contraseñas, configuración, errores HTTP,
+                        persistencia en disco
 auth_service/           service.py (AuthService), schemas.py, main.py (API)
 comunidades_service/    service.py (ComunidadService), schemas.py, main.py (API)
 juntas_service/         service.py (JuntaService, ActaService), email_service.py, schemas.py, main.py
@@ -87,6 +88,12 @@ docker compose up --build
 | auth-service        | http://localhost:8001/docs     |
 | comunidades-service | http://localhost:8002/docs     |
 | juntas-actas        | http://localhost:8003/docs     |
+
+**Datos.** Cada servicio trabaja en memoria y, tras cada cambio, guarda una copia en su propio
+volumen de Docker (`datos-auth`, `datos-comunidades`, `datos-juntas`). Al arrancar la vuelve a
+cargar, así que lo que se crea no se pierde al reiniciar los contenedores ni el ordenador.
+Para empezar de cero: `docker compose down -v`. Sin Docker se activa con la variable `DATA_DIR`
+(si no se define, los datos solo viven en memoria).
 
 Al arrancar se crea un administrador de fincas: `admin@actafacil.es` / `admin1234`. Se puede
 cambiar (y también el secreto JWT) copiando `.env.example` a `.env`.
@@ -124,7 +131,7 @@ La sesión se guarda por pestaña, así que en una demo se puede abrir una pesta
 ```bash
 python scripts/demo_api.py   # con los servicios en marcha: recorre todo el flujo y guarda el acta en PDF
 python demo_consola.py       # solo las clases del dominio, sin API
-python -m pytest             # 43 pruebas
+python -m pytest             # 47 pruebas
 ```
 
 ## Endpoints principales
@@ -179,6 +186,6 @@ formados y `503` si otro microservicio no responde.
 
 ## Limitaciones conocidas
 
-- Los datos se guardan en memoria: al reiniciar un servicio se pierden (igual que en las
-  prácticas). El siguiente paso sería una base de datos por microservicio.
+- Los datos se guardan en un fichero por servicio (ver *Datos* arriba), no en una base de
+  datos. Para este volumen basta; el siguiente paso sería una base de datos por microservicio.
 - El envío de emails está simulado (se registra en el log).

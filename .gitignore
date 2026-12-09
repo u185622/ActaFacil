@@ -20,3 +20,6 @@ actas_generadas/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Datos guardados en local
+datos/

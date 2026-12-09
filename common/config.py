@@ -48,6 +48,9 @@ ADMIN_PASSWORD: str = _leer("ADMIN_PASSWORD", "admin1234")
 ADMIN_NOMBRE: str = _leer("ADMIN_NOMBRE", "Administración de Fincas")
 ADMIN_NUM_COLEGIADO: str = _leer("ADMIN_NUM_COLEGIADO", "MAD-0001")
 
+# Carpeta donde cada servicio guarda sus datos. Vacía = solo en memoria (se pierden al reiniciar).
+DATA_DIR: str = _leer("DATA_DIR", "")
+
 # Orígenes permitidos para peticiones desde el navegador (separados por comas).
 CORS_ORIGINS: list = [o.strip() for o in _leer("CORS_ORIGINS", "*").split(",") if o.strip()]
 

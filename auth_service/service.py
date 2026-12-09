@@ -1,10 +1,10 @@
 """Lógica de negocio del auth-service: usuarios, contraseñas, tokens y roles."""
 
 import threading
-from itertools import count
 from typing import Dict, List, Optional
 
 from common.hashing import comprobar_password, hashear_password
+from common.persistencia import Almacen, Contador
 from common.seguridad import crear_token
 from models.enums import Rol
 from models.errores import (
@@ -20,13 +20,21 @@ _HASH_FICTICIO = hashear_password("contraseña-que-nadie-tiene")
 
 
 class AuthService:
-    """Guarda los usuarios en memoria y se encarga del login y de los roles."""
+    """Guarda los usuarios (en memoria y en disco) y se encarga del login y de los roles."""
 
-    def __init__(self) -> None:
-        """Crea el almacén vacío de usuarios."""
+    def __init__(self, almacen: Optional[Almacen] = None) -> None:
+        """Carga los usuarios guardados, o empieza vacío si no hay ninguno."""
+        self._almacen = almacen or Almacen("auth")
         self._usuarios: Dict[int, Usuario] = {}
-        self._ids = count(1)
+        self._ids = Contador()
         self._lock = threading.Lock()
+        estado = self._almacen.cargar()
+        if estado:
+            self._usuarios, self._ids = estado["usuarios"], estado["ids"]
+
+    def _guardar(self) -> None:
+        """Guarda en disco todos los usuarios (se llama tras cada cambio)."""
+        self._almacen.guardar({"usuarios": self._usuarios, "ids": self._ids})
 
     # ----- Utilidades internas -------------------------------------------------
 
@@ -58,13 +66,14 @@ class AuthService:
         with self._lock:
             self._comprobar_email_libre(email)
             admin = Administrador(
-                next(self._ids),
+                self._ids.siguiente(),
                 nombre.strip(),
                 email.strip(),
                 hashear_password(password),
                 num_colegiado.strip(),
             )
             self._usuarios[admin.id] = admin
+            self._guardar()
         return admin
 
     def asegurar_administrador_inicial(
@@ -82,9 +91,10 @@ class AuthService:
         with self._lock:
             self._comprobar_email_libre(email)
             vecino = Vecino(
-                next(self._ids), nombre.strip(), email.strip(), hashear_password(password)
+                self._ids.siguiente(), nombre.strip(), email.strip(), hashear_password(password)
             )
             self._usuarios[vecino.id] = vecino
+            self._guardar()
         return vecino
 
     def login(self, email: str, password: str) -> str:
@@ -131,4 +141,5 @@ class AuthService:
             else:
                 nuevo = usuario.a_vecino()  # type: ignore[union-attr]
             self._usuarios[usuario_id] = nuevo
+            self._guardar()
         return nuevo

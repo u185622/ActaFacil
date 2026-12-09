@@ -18,6 +18,7 @@ import juntas_service.main as juntas_main
 from auth_service.service import AuthService
 from common import config
 from common.cliente_http import ClienteServicio
+from common.persistencia import Almacen
 from comunidades_service.service import ComunidadService
 from juntas_service.email_service import EmailService
 from juntas_service.service import ActaService, JuntaService
@@ -42,29 +43,40 @@ class Sistema:
         return {"Authorization": f"Bearer {respuesta.json()['access_token']}"}
 
 
-@pytest.fixture
-def sistema() -> Sistema:
-    """Crea servicios nuevos (sin datos) para cada test y los conecta entre sí."""
-    auth_main.servicio = AuthService()
+def crear_sistema(carpeta: str = "") -> Sistema:
+    """Crea los tres servicios y los conecta entre sí.
+
+    Sin `carpeta` trabajan solo en memoria. Con `carpeta` guardan sus datos ahí y,
+    si ya había datos, los cargan (es lo que pasa al reiniciar un servicio).
+    """
+    auth_main.servicio = AuthService(Almacen("auth", carpeta))
     auth_main.servicio.asegurar_administrador_inicial(
         config.ADMIN_NOMBRE, config.ADMIN_EMAIL, config.ADMIN_PASSWORD
     )
     auth = TestClient(auth_main.app)
 
     comunidades_main.servicio = ComunidadService(
-        ClienteServicio("auth-service", "http://auth", http=auth)
+        ClienteServicio("auth-service", "http://auth", http=auth), Almacen("comunidades", carpeta)
     )
     comunidades = TestClient(comunidades_main.app)
 
     email = EmailService()
     juntas_main.email_service = email
     juntas_main.junta_service = JuntaService(
-        ClienteServicio("comunidades-service", "http://comunidades", http=comunidades), email
+        ClienteServicio("comunidades-service", "http://comunidades", http=comunidades),
+        email,
+        Almacen("juntas", carpeta),
     )
     juntas_main.acta_service = ActaService(juntas_main.junta_service)
     juntas = TestClient(juntas_main.app)
 
     return Sistema(auth, comunidades, juntas, email)
+
+
+@pytest.fixture
+def sistema() -> Sistema:
+    """Servicios nuevos (sin datos y sin guardar en disco) para cada test."""
+    return crear_sistema()
 
 
 @pytest.fixture

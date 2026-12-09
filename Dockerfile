@@ -7,7 +7,7 @@ FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    TZ=Europe/Madrid \
+    TZ=Europe/Madrid     DATA_DIR=/data \
     SERVICE=auth_service \
     PORT=8000
 
@@ -25,7 +25,8 @@ COPY juntas_service/ juntas_service/
 COPY web_service/ web_service/
 
 # Usuario sin privilegios: el contenedor no corre como root.
-RUN useradd --create-home --uid 1000 appuser
+# /data es donde cada servicio guarda sus datos (se monta como volumen en docker-compose).
+RUN useradd --create-home --uid 1000 appuser     && mkdir /data && chown appuser:appuser /data
 USER appuser
 
 EXPOSE 8000

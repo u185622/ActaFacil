@@ -4,6 +4,8 @@
 #   comunidades-service  -> http://localhost:8002/docs
 #   juntas-actas-service -> http://localhost:8003/docs
 # Dentro de la red de Docker cada servicio llama a los demás por su nombre.
+# Cada servicio guarda sus datos en su propio volumen, así que no se pierden al
+# reiniciar. Para empezar de cero: docker compose down -v
 
 x-comun: &comun
   build: .
@@ -29,6 +31,8 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin1234}
       ADMIN_NOMBRE: ${ADMIN_NOMBRE:-Administración de Fincas}
       ADMIN_NUM_COLEGIADO: ${ADMIN_NUM_COLEGIADO:-MAD-0001}
+    volumes:
+      - datos-auth:/data
     ports:
       - "8001:8000"
 
@@ -37,6 +41,8 @@ services:
     environment:
       <<: *entorno
       SERVICE: comunidades_service
+    volumes:
+      - datos-comunidades:/data
     ports:
       - "8002:8000"
     depends_on:
@@ -48,6 +54,8 @@ services:
     environment:
       <<: *entorno
       SERVICE: juntas_service
+    volumes:
+      - datos-juntas:/data
     ports:
       - "8003:8000"
     depends_on:
@@ -68,3 +76,8 @@ services:
     depends_on:
       juntas-actas-service:
         condition: service_healthy
+
+volumes:
+  datos-auth:
+  datos-comunidades:
+  datos-juntas:

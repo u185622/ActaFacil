@@ -2,10 +2,10 @@
 
 import secrets
 import threading
-from itertools import count
 from typing import Dict, List, Optional
 
 from common.cliente_http import ClienteServicio
+from common.persistencia import Almacen, Contador
 from common.seguridad import UsuarioToken
 from models.comunidad import Comunidad, Vivienda
 from models.enums import Rol
@@ -18,15 +18,31 @@ from models.usuario import Administrador, Presidente, Vecino
 
 
 class ComunidadService:
-    """Guarda las comunidades en memoria y aplica las reglas de acceso de cada operación."""
+    """Guarda las comunidades (en memoria y en disco) y aplica las reglas de acceso."""
 
-    def __init__(self, auth: ClienteServicio) -> None:
-        """Recibe el cliente HTTP del auth-service (registro y cambio de rol)."""
+    def __init__(self, auth: ClienteServicio, almacen: Optional[Almacen] = None) -> None:
+        """Recibe el cliente HTTP del auth-service y carga las comunidades guardadas."""
         self._auth = auth
+        self._almacen = almacen or Almacen("comunidades")
         self._comunidades: Dict[int, Comunidad] = {}
-        self._ids_comunidad = count(1)
-        self._ids_vivienda = count(1)
+        self._ids_comunidad = Contador()
+        self._ids_vivienda = Contador()
         self._lock = threading.RLock()
+        estado = self._almacen.cargar()
+        if estado:
+            self._comunidades = estado["comunidades"]
+            self._ids_comunidad = estado["ids_comunidad"]
+            self._ids_vivienda = estado["ids_vivienda"]
+
+    def _guardar(self) -> None:
+        """Guarda en disco todas las comunidades (se llama tras cada cambio)."""
+        self._almacen.guardar(
+            {
+                "comunidades": self._comunidades,
+                "ids_comunidad": self._ids_comunidad,
+                "ids_vivienda": self._ids_vivienda,
+            }
+        )
 
     # ----- Utilidades internas -------------------------------------------------
 
@@ -89,8 +105,9 @@ class ComunidadService:
         """El administrador crea una comunidad (RF-02)."""
         admin = self._como_administrador(usuario)
         with self._lock:
-            comunidad = admin.crear_comunidad(next(self._ids_comunidad), nombre, direccion)
+            comunidad = admin.crear_comunidad(self._ids_comunidad.siguiente(), nombre, direccion)
             self._comunidades[comunidad.id] = comunidad
+            self._guardar()
         return comunidad
 
     def listar_comunidades(self, usuario: UsuarioToken) -> List[Comunidad]:
@@ -109,8 +126,9 @@ class ComunidadService:
         """El administrador registra una vivienda con su coeficiente (RF-02)."""
         with self._lock:
             comunidad = self._comunidad_gestionada(usuario, comunidad_id)
-            vivienda = Vivienda(next(self._ids_vivienda), piso, coeficiente)
+            vivienda = Vivienda(self._ids_vivienda.siguiente(), piso, coeficiente)
             comunidad.añadir_vivienda(vivienda)
+            self._guardar()
         return vivienda
 
     def listar_viviendas(self, usuario: UsuarioToken, comunidad_id: int) -> List[Vivienda]:
@@ -123,7 +141,9 @@ class ComunidadService:
         """El administrador genera un código de invitación nuevo (RF-03)."""
         with self._lock:
             comunidad = self._comunidad_gestionada(usuario, comunidad_id)
-            return self._como_administrador(usuario).invitar_vecinos(comunidad)
+            codigo = self._como_administrador(usuario).invitar_vecinos(comunidad)
+            self._guardar()
+            return codigo
 
     def info_invitacion(self, codigo: str) -> Comunidad:
         """Devuelve la comunidad de un código de invitación (lo que ve quien abre el enlace)."""
@@ -140,6 +160,7 @@ class ComunidadService:
             vivienda = self._vivienda_libre(comunidad, vivienda_id)
             vecino = Vecino(usuario.id, usuario.nombre, usuario.email)
             vivienda.añadir_vecino(vecino)
+            self._guardar()
         return vecino
 
     def registrar_con_invitacion(
@@ -194,4 +215,6 @@ class ComunidadService:
                 self._auth.put(
                     f"/auth/usuarios/{anterior.id}/rol", {"rol": "vecino"}, usuario.token
                 )
-            return comunidad.nombrar_presidente(usuario_id)
+            presidente = comunidad.nombrar_presidente(usuario_id)
+            self._guardar()
+            return presidente
