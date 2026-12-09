@@ -11,6 +11,7 @@ x-comun: &comun
   environment: &entorno
     JWT_SECRET: ${JWT_SECRET:-secreto-de-desarrollo-cambiar-en-produccion-0123456789}
     JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-60}
+    TZ: ${TZ:-Europe/Madrid}
     AUTH_URL: http://auth-service:8000
     COMUNIDADES_URL: http://comunidades-service:8000
     LOGIN_URL: http://localhost:8001/auth/login

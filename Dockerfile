@@ -7,6 +7,7 @@ FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
+    TZ=Europe/Madrid \
     SERVICE=auth_service \
     PORT=8000
 
