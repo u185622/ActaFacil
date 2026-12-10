@@ -66,6 +66,7 @@ juntas_service/         service.py (JuntaService, ActaService), email_service.py
 web_service/            Interfaz web: main.py sirve static/ (index.html, app.js, estilos.css)
 tests/                  Pruebas con pytest (dominio, cada servicio y flujo completo)
 scripts/demo_api.py     Demo completa por HTTP contra los servicios en marcha
+scripts/datos_demo.py   Carga un escenario fijo y limpio para presentar el producto
 demo_consola.py         Demo por consola de las clases del dominio (sin API)
 Dockerfile              Imagen de los microservicios
 docker-compose.yml      Levanta los cuatro servicios conectados
@@ -133,6 +134,29 @@ python scripts/demo_api.py   # con los servicios en marcha: recorre todo el fluj
 python demo_consola.py       # solo las clases del dominio, sin API
 python -m pytest             # 47 pruebas
 ```
+
+### Datos para presentar el producto
+
+`scripts/datos_demo.py` deja siempre el mismo escenario, con nombres y correos presentables
+(sin el sufijo aleatorio de `demo_api.py`). Hay que lanzarlo con los datos vacíos:
+
+```bash
+docker compose down -v           # borra los datos anteriores
+docker compose up -d --build
+python scripts/datos_demo.py
+```
+
+| Usuario | Email | Contraseña |
+|---|---|---|
+| Administrador | admin@actafacil.es | admin1234 |
+| Presidenta (Ana García) | ana@example.com | demo1234 |
+| Vecinos | bruno@, carla@, david@, elena@, fernando@example.com | demo1234 |
+
+Escenario: *Residencial Los Olmos* (Vigo) con 6 vecinos, una junta ordinaria cerrada con su acta
+y una extraordinaria abierta lista para votar en directo (Ana, Bruno y Carla presentes; David ha
+delegado en Bruno; Elena y Fernando se pueden añadir al pasar lista). Además, *Edificio Atlántico*
+con sus viviendas y sin vecinos. La sesión caduca a los 60 minutos; para una presentación larga se
+puede arrancar con `JWT_EXPIRE_MINUTES=240 docker compose up -d`.
 
 ## Endpoints principales
 
