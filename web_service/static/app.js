@@ -47,7 +47,38 @@ function formatoFecha(iso) {
   return f.toLocaleString("es-ES", { dateStyle: "medium", timeStyle: "short" });
 }
 
-const ETIQUETAS_SENTIDO = { a_favor: "A favor", en_contra: "En contra", abstencion: "Abstención" };
+// Iconos de línea (24x24) dibujados con un único path
+const ICONOS = {
+  calendario: "M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z",
+  voto: "M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9",
+  documento: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h5",
+  escudo: "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z",
+  descarga: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3",
+  si: "M20 6L9 17l-5-5",
+  mas: "M12 5v14M5 12h14",
+  flecha: "M9 18l6-6-6-6",
+  edificio: "M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16M16 9h2a2 2 0 0 1 2 2v10M2 21h20M8 7h4M8 11h4M8 15h4",
+  casa: "M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z",
+  personas: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75",
+  enlace: "M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71",
+  no: "M18 6L6 18M6 6l12 12",
+  neutro: "M5 12h14",
+  imprimir: "M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z",
+};
+
+function icono(nombre) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("class", "icono");
+  svg.setAttribute("aria-hidden", "true");
+  const trazo = document.createElementNS(ns, "path");
+  trazo.setAttribute("d", ICONOS[nombre]);
+  svg.append(trazo);
+  return svg;
+}
+
+const ETIQUETAS_SENTIDO ={ a_favor: "A favor", en_contra: "En contra", abstencion: "Abstención" };
 
 /** Llama a una API. Lanza un Error con el mensaje que devuelva el servicio. */
 async function api(servicio, ruta, { metodo = "GET", cuerpo, formulario, binario } = {}) {
@@ -126,6 +157,7 @@ function pintarCabecera() {
   const zona = document.getElementById("usuario");
   zona.replaceChildren();
   if (!sesion) return;
+  document.body.classList.remove("sin-sesion");
   zona.append(
     h("span", {}, sesion.nombre),
     h("span", { class: "rol" }, sesion.rol),
@@ -147,42 +179,105 @@ function migas(...pasos) {
 // ----------------------------------------------------------------------------
 
 function vistaAcceso(codigoInicial = "") {
+  detenerRefresco();
+  document.body.classList.add("sin-sesion");
+
   const login = h("form", {
+    class: "formulario-acceso",
     onsubmit: async (e) => {
       const d = datosFormulario(e);
+      const boton = e.target.querySelector("button[type=submit]");
+      boton.disabled = true;
+      boton.textContent = "Entrando…";
       if (await intentar(() => iniciarSesion(d.email, d.password))) arrancar();
+      else { boton.disabled = false; boton.textContent = "Entrar"; }
     },
   },
-    h("h2", {}, "Iniciar sesión"),
-    h("div", { class: "fila" }, h("label", {}, "Email", h("input", { name: "email", type: "email", required: true }))),
-    h("div", { class: "fila" }, h("label", {}, "Contraseña", h("input", { name: "password", type: "password", required: true }))),
-    h("button", { type: "submit" }, "Entrar"),
-    h("p", { class: "ayuda" }, "Administrador de prueba: admin@actafacil.es / admin1234"),
+    h("label", {}, "Email",
+      h("input", { name: "email", type: "email", required: true, autocomplete: "username", placeholder: "tu@email.com" })),
+    h("label", {}, "Contraseña",
+      h("input", { name: "password", type: "password", required: true, autocomplete: "current-password", placeholder: "••••••••" })),
+    h("button", { type: "submit", class: "ancho" }, "Entrar"),
   );
 
-  const zonaRegistro = h("div");
-  const buscar = h("form", {
-    onsubmit: async (e) => {
-      const d = datosFormulario(e);
-      await mostrarRegistro(zonaRegistro, d.codigo.trim());
+  const zonaRegistro = h("div", { class: "zona-registro" });
+  const invitacion = h("div", {},
+    h("form", {
+      class: "formulario-acceso",
+      onsubmit: async (e) => {
+        const d = datosFormulario(e);
+        await mostrarRegistro(zonaRegistro, d.codigo.trim());
+      },
     },
-  },
-    h("h2", {}, "¿Te han invitado?"),
-    h("p", { class: "ayuda" }, "Pega el código de invitación que te ha enviado el administrador de tu comunidad."),
-    h("div", { class: "fila" },
-      h("label", {}, "Código de invitación", h("input", { name: "codigo", required: true, value: codigoInicial })),
-      h("button", { type: "submit", class: "secundario" }, "Buscar"),
+      h("p", { class: "ayuda" }, "Pega el código que te ha enviado el administrador de tu comunidad para darte de alta."),
+      h("label", {}, "Código de invitación",
+        h("input", { name: "codigo", required: true, value: codigoInicial, placeholder: "Ej.: 7f3k9q2m", autocomplete: "off" })),
+      h("button", { type: "submit", class: "secundario ancho" }, "Buscar mi comunidad"),
     ),
     zonaRegistro,
   );
 
+  // Pestañas: entrar / tengo una invitación
+  const contenido = h("div", { class: "panel-contenido" });
+  const pestanas = [
+    ["Iniciar sesión", login],
+    ["Tengo una invitación", invitacion],
+  ].map(([texto, panel]) => {
+    const boton = h("button", {
+      type: "button", class: "pestana", role: "tab",
+      onclick: () => {
+        pestanas.forEach((p) => p.classList.toggle("activa", p === boton));
+        contenido.replaceChildren(panel);
+      },
+    }, texto);
+    return boton;
+  });
+  const inicial = codigoInicial ? 1 : 0;
+  pestanas[inicial].classList.add("activa");
+  contenido.append([login, invitacion][inicial]);
+
+  const ventaja = (ic, titulo, texto) => h("li", {},
+    h("span", { class: "ventaja-icono" }, icono(ic)),
+    h("div", {}, h("strong", {}, titulo), h("span", {}, texto)),
+  );
+
+  // Pequeña muestra visual del producto en la portada
+  const muestra = h("div", { class: "hero-muestra", "aria-hidden": "true" },
+    h("div", { class: "muestra-cab" },
+      h("span", {}, "Punto 2 · Cambio del ascensor"),
+      h("span", { class: "veredicto no" }, "No aprobado"),
+    ),
+    h("div", { class: "barra-apilada" },
+      h("span", { class: "seg a_favor", style: "width:35%" }),
+      h("span", { class: "seg en_contra", style: "width:65%" }),
+    ),
+    h("div", { class: "muestra-leyenda" },
+      h("span", {}, h("i", { class: "punto-color a_favor" }), "A favor 35 %"),
+      h("span", {}, h("i", { class: "punto-color en_contra" }), "En contra 65 %"),
+    ),
+  );
+
   app.replaceChildren(
     h("div", { class: "acceso" },
-      h("div", { class: "presentacion" },
-        h("h1", {}, "Juntas y actas de tu comunidad, sin papeles"),
-        h("p", { class: "ayuda" }, "Convoca la junta, vota desde tu usuario y descarga el acta en PDF."),
+      h("section", { class: "hero" },
+        h("div", { class: "marca-hero" }, h("span", { class: "logo" }, "AF"), h("span", { class: "nombre" }, "ActaFácil")),
+        h("h1", {}, "Las juntas de tu comunidad, ", h("em", {}, "sin papeles.")),
+        h("p", { class: "hero-sub" },
+          "Convoca, vota con el coeficiente de cada vivienda y ten el acta lista para firmar en cuanto se cierra la junta."),
+        h("ul", { class: "ventajas" },
+          ventaja("calendario", "Convocatoria en un minuto", "Orden del día y aviso a todos los vecinos."),
+          ventaja("voto", "Votación ponderada en directo", "Cada voto cuenta según su coeficiente, también los delegados."),
+          ventaja("documento", "Acta automática en PDF", "Asistentes, acuerdos y resultados, sin pasar nada a limpio."),
+        ),
+        muestra,
+        h("p", { class: "hero-ley" }, icono("escudo"), "Pensado según la Ley 49/1960 de Propiedad Horizontal"),
       ),
-      h("div", { class: "rejilla" }, h("div", { class: "tarjeta" }, login), h("div", { class: "tarjeta" }, buscar)),
+      h("section", { class: "panel-acceso" },
+        h("h2", {}, "Bienvenido"),
+        h("p", { class: "ayuda" }, "Entra con tu cuenta o date de alta con la invitación de tu comunidad."),
+        h("div", { class: "pestanas", role: "tablist" }, pestanas),
+        contenido,
+      ),
     ),
   );
   if (codigoInicial) mostrarRegistro(zonaRegistro, codigoInicial);
@@ -233,38 +328,124 @@ async function mostrarRegistro(zona, codigo) {
 // ----------------------------------------------------------------------------
 
 async function vistaComunidades(codigoInvitacion = "") {
+  detenerRefresco();
   let comunidades = [];
   if (!(await intentar(async () => { comunidades = await api("comunidades", "/comunidades"); }))) return;
+  let juntas = [];
+  try { juntas = await api("juntas", "/juntas"); } catch (e) { /* el panel funciona sin juntas */ }
   const esAdmin = sesion.rol === "administrador";
 
-  const lista = comunidades.length
-    ? h("ul", { class: "lista-enlaces" }, comunidades.map((c) => h("li", {},
-        h("a", { onclick: () => vistaComunidad(c.id) }, c.nombre),
-        h("span", { class: "ayuda" }, `${c.direccion} · ${c.viviendas.length} viviendas`))))
-    : h("p", { class: "ayuda" }, esAdmin ? "Todavía no has creado ninguna comunidad." : "Todavía no perteneces a ninguna comunidad.");
+  const juntasDe = (cid) => juntas.filter((j) => j.comunidad_id === cid);
+  const abiertas = juntas.filter((j) => j.abierta);
+  const actas = juntas.filter((j) => j.tiene_acta);
+  const viviendas = comunidades.flatMap((c) => c.viviendas);
+  const ocupadas = viviendas.filter((v) => v.vecinos.length).length;
 
-  const bloques = [h("div", { class: "tarjeta" }, h("h2", {}, "Mis comunidades"), lista)];
+  // Saludo y acción principal
+  const formNueva = h("form", {
+    class: "tarjeta form-nueva oculto",
+    onsubmit: async (e) => {
+      const d = datosFormulario(e);
+      let nueva;
+      if (await intentar(async () => { nueva = await api("comunidades", "/comunidades", { metodo: "POST", cuerpo: d }); }, "Comunidad creada")) {
+        vistaComunidad(nueva.id);
+      }
+    },
+  },
+    h("h2", {}, "Nueva comunidad"),
+    h("div", { class: "fila" },
+      h("label", {}, "Nombre", h("input", { name: "nombre", required: true, minlength: 2, placeholder: "Residencial Los Olmos" })),
+      h("label", {}, "Dirección", h("input", { name: "direccion", required: true, minlength: 2, placeholder: "Calle Mayor 10, Vigo" })),
+    ),
+    h("div", { class: "botones" },
+      h("button", { type: "submit" }, "Crear comunidad"),
+      h("button", { type: "button", class: "secundario", onclick: () => formNueva.classList.add("oculto") }, "Cancelar"),
+    ),
+  );
+  const abrirNueva = () => {
+    formNueva.classList.remove("oculto");
+    formNueva.querySelector("input").focus();
+  };
 
-  if (esAdmin) {
-    bloques.push(h("div", { class: "tarjeta" },
-      h("h2", {}, "Nueva comunidad"),
-      h("form", {
-        onsubmit: async (e) => {
-          const d = datosFormulario(e);
-          let nueva;
-          if (await intentar(async () => { nueva = await api("comunidades", "/comunidades", { metodo: "POST", cuerpo: d }); }, "Comunidad creada")) {
-            vistaComunidad(nueva.id);
-          }
-        },
-      },
-        h("div", { class: "fila" },
-          h("label", {}, "Nombre", h("input", { name: "nombre", required: true, minlength: 2 })),
-          h("label", {}, "Dirección", h("input", { name: "direccion", required: true, minlength: 2 })),
-        ),
-        h("button", { type: "submit" }, "Crear comunidad"),
+  const hora = new Date().getHours();
+  const saludo = hora < 14 ? "Buenos días" : hora < 21 ? "Buenas tardes" : "Buenas noches";
+  const bloques = [
+    h("div", { class: "panel-cabecera" },
+      h("div", {},
+        h("h1", {}, esAdmin ? saludo : `${saludo}, ${sesion.nombre.split(" ")[0]}`),
+        h("p", { class: "ayuda" }, new Date().toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" })),
       ),
+      esAdmin ? h("button", { class: "ambar", onclick: abrirNueva }, icono("mas"), "Nueva comunidad") : null,
+    ),
+  ];
+  if (esAdmin) bloques.push(formNueva);
+
+  // Cifras de un vistazo (administrador)
+  if (esAdmin && comunidades.length) {
+    const cifra = (ic, valor, etiqueta, extra, clase = "") => h("div", { class: `cifra ${clase}` },
+      h("span", { class: "cifra-icono" }, icono(ic)),
+      h("div", {}, h("strong", {}, valor), h("span", {}, etiqueta), extra ? h("small", {}, extra) : null),
+    );
+    bloques.push(h("div", { class: "cifras" },
+      cifra("edificio", comunidades.length, comunidades.length === 1 ? "Comunidad" : "Comunidades"),
+      cifra("casa", `${ocupadas}/${viviendas.length}`, "Viviendas con vecino",
+        viviendas.length ? `${Math.round((ocupadas / viviendas.length) * 100)} % dados de alta` : null),
+      cifra("calendario", abiertas.length, abiertas.length === 1 ? "Junta en curso" : "Juntas en curso", null, abiertas.length ? "activa" : ""),
+      cifra("documento", actas.length, actas.length === 1 ? "Acta generada" : "Actas generadas"),
     ));
-  } else {
+  }
+
+  // Juntas en curso o próximas
+  if (abiertas.length) {
+    bloques.push(h("div", { class: "tarjeta" },
+      h("h2", {}, "Juntas en curso y próximas"),
+      h("ul", { class: "lista-juntas" }, abiertas.map((j) => filaJunta(j, true))),
+    ));
+  }
+
+  // Comunidades
+  const tarjetaComunidad = (c) => {
+    const ocup = c.viviendas.filter((v) => v.vecinos.length).length;
+    const js = juntasDe(c.id);
+    const ultimaActa = js.filter((j) => j.tiene_acta).at(-1);
+    const enCurso = js.some((j) => j.abierta);
+    const coefOk = Math.abs(c.coeficiente_total - 100) < 0.01;
+    return h("button", { class: "tarjeta-comunidad", onclick: () => vistaComunidad(c.id) },
+      h("div", { class: "tc-cab" },
+        h("span", { class: "avatar-comunidad" }, iniciales(c.nombre)),
+        h("div", { class: "tc-nombre" }, h("strong", {}, c.nombre), h("span", {}, c.direccion)),
+        enCurso ? h("span", { class: "en-directo mini" }, h("i", {}), "Junta") : null,
+      ),
+      h("div", { class: "tc-ocupacion" },
+        h("div", { class: "tc-fila" }, h("span", {}, "Viviendas con vecino"), h("strong", {}, `${ocup} de ${c.viviendas.length}`)),
+        h("div", { class: "barra-apilada" },
+          h("span", { class: "seg quorum-seg", style: `width:${c.viviendas.length ? (ocup / c.viviendas.length) * 100 : 0}%` })),
+      ),
+      h("div", { class: "tc-pie" },
+        h("span", {}, icono("calendario"), `${js.length} junta${js.length === 1 ? "" : "s"}`),
+        h("span", {}, icono("documento"), ultimaActa ? `Última acta: ${new Date(ultimaActa.fecha).toLocaleDateString("es-ES", { day: "numeric", month: "short" })}` : "Sin actas"),
+        !coefOk && c.viviendas.length
+          ? h("span", { class: "aviso-coef" }, `Coeficientes al ${c.coeficiente_total} %`)
+          : null,
+      ),
+    );
+  };
+
+  bloques.push(h("div", { class: "seccion-comunidades" },
+    h("h2", {}, esAdmin ? "Tus comunidades" : "Mis comunidades"),
+    comunidades.length
+      ? h("div", { class: "rejilla-comunidades" }, comunidades.map(tarjetaComunidad))
+      : h("div", { class: "tarjeta vacio" },
+          h("span", { class: "vacio-icono" }, icono("edificio")),
+          h("h3", {}, esAdmin ? "Aún no gestionas ninguna comunidad" : "Aún no perteneces a ninguna comunidad"),
+          h("p", { class: "ayuda" }, esAdmin
+            ? "Crea la primera, añade sus viviendas con el coeficiente y envía el enlace de invitación a los vecinos."
+            : "Pide a tu administrador de fincas el código de invitación de tu comunidad."),
+          esAdmin ? h("button", { class: "ambar", onclick: abrirNueva }, icono("mas"), "Crear mi primera comunidad") : null,
+        ),
+  ));
+
+  if (!esAdmin) {
     const zona = h("div");
     bloques.push(h("div", { class: "tarjeta" },
       h("h2", {}, "Unirme a otra comunidad"),
@@ -283,7 +464,40 @@ async function vistaComunidades(codigoInvitacion = "") {
     ));
     if (codigoInvitacion) mostrarUnirse(zona, codigoInvitacion);
   }
-  app.replaceChildren(migas(["Mis comunidades"]), ...bloques);
+  app.replaceChildren(...bloques);
+}
+
+function iniciales(texto) {
+  return texto.split(/\s+/).filter((p) => p.length > 2 || /^[A-ZÁÉÍÓÚÑ]/.test(p)).slice(0, 2)
+    .map((p) => p[0].toUpperCase()).join("") || texto.slice(0, 2).toUpperCase();
+}
+
+/** Una junta en una lista: fecha en calendario, tipo, estado y acceso. */
+function filaJunta(j, conComunidad = false) {
+  const f = new Date(j.fecha);
+  return h("li", {},
+    h("button", { class: "fila-junta", onclick: () => vistaJunta(j.id) },
+      h("span", { class: "fecha-cal" },
+        h("small", {}, f.toLocaleDateString("es-ES", { month: "short" }).replace(".", "")),
+        h("strong", {}, String(f.getDate())),
+      ),
+      h("span", { class: "fj-texto" },
+        h("strong", {}, `Junta ${j.tipo}`),
+        h("span", {}, [
+          conComunidad ? j.comunidad : null,
+          f.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }) + " h",
+          j.lugar || null,
+          `${j.puntos.length} punto${j.puntos.length === 1 ? "" : "s"}`,
+        ].filter(Boolean).join(" · ")),
+      ),
+      j.abierta
+        ? h("span", { class: "en-directo mini" }, h("i", {}), "Abierta")
+        : j.tiene_acta
+          ? h("span", { class: "etiqueta-acta" }, icono("documento"), "Acta")
+          : h("span", { class: "etiqueta cerrada" }, "Cerrada"),
+      h("span", { class: "fj-flecha" }, icono("flecha")),
+    ),
+  );
 }
 
 async function mostrarUnirse(zona, codigo) {
@@ -312,6 +526,7 @@ async function mostrarUnirse(zona, codigo) {
 // ----------------------------------------------------------------------------
 
 async function vistaComunidad(id) {
+  detenerRefresco();
   let comunidad, vecinos, juntas;
   const ok = await intentar(async () => {
     [comunidad, vecinos, juntas] = await Promise.all([
@@ -326,39 +541,75 @@ async function vistaComunidad(id) {
   const soyPresidente = comunidad.presidente_id === sesion.id;
   const bloques = [];
 
-  bloques.push(h("div", { class: "tarjeta" },
-    h("h1", {}, comunidad.nombre),
-    h("p", { class: "ayuda" }, `${comunidad.direccion} · coeficientes asignados: ${comunidad.coeficiente_total} %`),
+  const ocupadas = comunidad.viviendas.filter((v) => v.vecinos.length).length;
+  const coefOk = Math.abs(comunidad.coeficiente_total - 100) < 0.01;
+  const presidente = vecinos.find((v) => v.rol === "presidente");
+  const dato = (etiqueta, valor, clase = "") => h("div", { class: `dato-comunidad ${clase}` }, h("span", {}, etiqueta), h("strong", {}, valor));
+
+  bloques.push(h("div", { class: "tarjeta cabecera-comunidad" },
+    h("div", { class: "tc-cab" },
+      h("span", { class: "avatar-comunidad grande" }, iniciales(comunidad.nombre)),
+      h("div", {},
+        h("h1", {}, comunidad.nombre),
+        h("p", { class: "meta-junta" }, comunidad.direccion),
+      ),
+    ),
+    h("div", { class: "datos-comunidad" },
+      dato("Viviendas", `${ocupadas} de ${comunidad.viviendas.length} con vecino`),
+      dato("Coeficientes", `${comunidad.coeficiente_total} %${coefOk ? "" : " · faltan por asignar"}`, coefOk ? "" : "alerta"),
+      dato("Presidencia", presidente ? presidente.nombre : "Sin nombrar", presidente ? "" : "alerta"),
+      dato("Juntas", `${juntas.length} · ${juntas.filter((j) => j.tiene_acta).length} con acta`),
+    ),
     soyPresidente && sesion.rol !== "presidente"
-      ? h("p", { class: "etiqueta ambar" }, "Te han nombrado presidente: cierra sesión y vuelve a entrar para activar tu nuevo rol.")
+      ? h("p", { class: "estado-vecino espera" }, "Te han nombrado presidente: cierra sesión y vuelve a entrar para activar tu nuevo rol.")
       : null,
   ));
 
-  // Juntas
+  // Juntas (las más recientes primero)
+  const puedeConvocar = soyPresidente && sesion.rol === "presidente";
+  const convocar = puedeConvocar ? formularioConvocar(id) : null;
+  if (convocar) convocar.classList.add("oculto", "form-convocar");
   const listaJuntas = juntas.length
-    ? h("ul", { class: "lista-enlaces" }, juntas.map((j) => h("li", {},
-        h("a", { onclick: () => vistaJunta(j.id) }, `Junta ${j.tipo} · ${formatoFecha(j.fecha)}`),
-        h("span", {}, h("span", { class: "etiqueta " + (j.abierta ? "abierta" : "cerrada") }, j.abierta ? "abierta" : "cerrada"),
-          j.tiene_acta ? h("span", { class: "etiqueta ambar" }, " acta") : null))))
-    : h("p", { class: "ayuda" }, "No hay juntas convocadas.");
-  const tarjetaJuntas = h("div", { class: "tarjeta" }, h("h2", {}, "Juntas"), listaJuntas);
-  if (soyPresidente && sesion.rol === "presidente") tarjetaJuntas.append(formularioConvocar(id));
-  bloques.push(tarjetaJuntas);
+    ? h("ul", { class: "lista-juntas" }, [...juntas].reverse().map((j) => filaJunta(j)))
+    : h("div", { class: "vacio compacto" },
+        h("span", { class: "vacio-icono" }, icono("calendario")),
+        h("p", { class: "ayuda" }, puedeConvocar ? "Todavía no hay juntas. Convoca la primera con su orden del día." : "Todavía no se ha convocado ninguna junta."),
+      );
+  bloques.push(h("div", { class: "tarjeta" },
+    h("div", { class: "titulo-seccion" },
+      h("h2", {}, "Juntas"),
+      puedeConvocar
+        ? h("button", { class: "ambar", onclick: () => { convocar.classList.toggle("oculto"); convocar.querySelector("input")?.focus(); } },
+            icono("mas"), "Convocar junta")
+        : null,
+    ),
+    convocar,
+    listaJuntas,
+  ));
 
   // Vecinos
   bloques.push(h("div", { class: "tarjeta" },
-    h("h2", {}, "Vecinos"),
+    h("div", { class: "titulo-seccion" },
+      h("h2", {}, "Vecinos"),
+      h("span", { class: "ayuda", style: "margin:0" }, `${vecinos.length} registrado${vecinos.length === 1 ? "" : "s"}`),
+    ),
     vecinos.length
-      ? h("table", {},
-          h("tr", {}, h("th", {}, "Nombre"), h("th", {}, "Vivienda"), h("th", {}, "Coeficiente"), h("th", {}, "")),
-          vecinos.map((v) => h("tr", {},
-            h("td", {}, v.nombre, v.rol === "presidente" ? h("span", { class: "etiqueta ambar" }, " presidente") : null),
-            h("td", {}, v.vivienda ? v.vivienda.piso : "-"),
-            h("td", {}, v.vivienda ? `${v.vivienda.coeficiente} %` : "-"),
-            h("td", {}, esAdmin && v.rol !== "presidente"
-              ? h("button", { class: "secundario pequeno", onclick: () => nombrarPresidente(id, v) }, "Nombrar presidente")
-              : ""))))
-      : h("p", { class: "ayuda" }, "Todavía no se ha registrado ningún vecino."),
+      ? h("ul", { class: "lista-vecinos" }, vecinos.map((v) => h("li", {},
+          h("span", { class: "avatar-vecino" + (v.rol === "presidente" ? " presi" : "") }, iniciales(v.nombre)),
+          h("div", { class: "lv-texto" },
+            h("strong", {}, v.nombre, v.rol === "presidente" ? h("span", { class: "etiqueta ambar" }, "Presidencia") : null),
+            h("span", {}, v.vivienda ? `${v.vivienda.piso} · ${v.vivienda.coeficiente} %` : "Sin vivienda"),
+          ),
+          esAdmin && v.rol !== "presidente"
+            ? h("button", { class: "secundario pequeno", onclick: () => nombrarPresidente(id, v) }, "Nombrar presidente")
+            : null,
+        )))
+      : h("div", { class: "vacio compacto" },
+          h("span", { class: "vacio-icono" }, icono("personas")),
+          h("p", { class: "ayuda" }, esAdmin
+            ? "Todavía no se ha registrado ningún vecino. Genera el enlace de invitación y compártelo."
+            : "Todavía no se ha registrado ningún vecino."),
+        ),
   ));
 
   if (esAdmin) bloques.push(...bloquesAdministrador(comunidad));
@@ -381,7 +632,7 @@ function bloquesAdministrador(comunidad) {
           h("tr", {}, h("th", {}, "Piso"), h("th", {}, "Coeficiente"), h("th", {}, "Estado")),
           comunidad.viviendas.map((v) => h("tr", {},
             h("td", {}, v.piso), h("td", {}, `${v.coeficiente} %`),
-            h("td", {}, v.vecinos.length ? "ocupada" : "libre"))))
+            h("td", {}, h("span", { class: "etiqueta " + (v.vecinos.length ? "abierta" : "") }, v.vecinos.length ? "Con vecino" : "Libre")))))
       : h("p", { class: "ayuda" }, "Añade las viviendas con su coeficiente de participación."),
     h("form", {
       onsubmit: async (e) => {
@@ -468,12 +719,32 @@ function formularioConvocar(comunidadId) {
 // Una junta: asistencia, delegación, votos y acta
 // ----------------------------------------------------------------------------
 
-async function vistaJunta(id) {
-  let junta;
-  if (!(await intentar(async () => { junta = await api("juntas", `/juntas/${id}`); }))) return;
+/**
+ * Vista de una junta. Mientras está abierta se vuelve a pedir cada pocos
+ * segundos (en silencio) para que los resultados y la asistencia vayan al día
+ * en todas las pantallas sin pulsar nada.
+ */
+async function vistaJunta(id, silencioso = false) {
+  detenerRefresco();
+  const generacion = refresco.generacion;
 
+  let junta;
   let vecinos = [];
-  await intentar(async () => { vecinos = await api("comunidades", `/comunidades/${junta.comunidad_id}/vecinos`); });
+  if (silencioso) {
+    try {
+      junta = await api("juntas", `/juntas/${id}`);
+      vecinos = await api("comunidades", `/comunidades/${junta.comunidad_id}/vecinos`);
+    } catch (e) {
+      // Fallo puntual de red: se reintenta en el siguiente ciclo sin molestar.
+      if (generacion === refresco.generacion) programarRefresco(id);
+      return;
+    }
+  } else {
+    if (!(await intentar(async () => { junta = await api("juntas", `/juntas/${id}`); }))) return;
+    await intentar(async () => { vecinos = await api("comunidades", `/comunidades/${junta.comunidad_id}/vecinos`); });
+  }
+  // Si mientras tanto el usuario se ha ido a otra pantalla, no se pinta nada.
+  if (generacion !== refresco.generacion) return;
 
   const yo = sesion.id;
   const presentes = new Set(junta.asistentes.map((a) => a.id));
@@ -487,19 +758,50 @@ async function vistaJunta(id) {
   const recargar = () => vistaJunta(id);
   const bloques = [];
 
-  bloques.push(h("div", { class: "tarjeta" },
-    h("div", { class: "botones", style: "justify-content:space-between" },
-      h("h1", {}, `Junta ${junta.tipo}`),
-      h("button", { class: "secundario", onclick: recargar }, "Actualizar"),
+  // Coeficiente presente y representado (quórum)
+  const coefDe = (vid) => (vecinos.find((v) => v.id === vid)?.vivienda?.coeficiente ?? 0);
+  const quorum = [...junta.asistentes, ...representados].reduce((s, p) => s + coefDe(p.id), 0);
+  const titulares = estoyPresente
+    ? [{ id: yo, nombre: "Tu voto" }, ...meDelegaron.map((d) => ({ id: d.id, nombre: `En nombre de ${d.nombre}` }))]
+    : [];
+  const votosPendientes = junta.abierta
+    ? junta.puntos.reduce((n, p) => n + titulares.filter((t) => !p.votantes.includes(t.id)).length, 0)
+    : 0;
+
+  let estado = null;
+  if (soyVecino && junta.abierta) {
+    if (estoyPresente) {
+      estado = votosPendientes
+        ? ["ok", `Estás presente. Te ${votosPendientes === 1 ? "queda 1 voto" : `quedan ${votosPendientes} votos`} por emitir${meDelegaron.length ? ", incluidos los delegados" : ""}.`]
+        : ["ok", "Has votado todos los puntos. Los resultados se actualizan solos."];
+    } else if (heDelegado) {
+      estado = ["info", "Has delegado tu voto. Puedes seguir los resultados en directo desde aquí."];
+    } else {
+      estado = ["espera", "Para votar, el presidente tiene que registrar tu asistencia. Si no vas a ir, delega tu voto más abajo."];
+    }
+  }
+
+  bloques.push(h("div", { class: "tarjeta cabecera-junta" },
+    h("div", { class: "cabecera-junta-fila" },
+      h("div", {},
+        h("h1", {}, `Junta ${junta.tipo}`),
+        h("p", { class: "meta-junta" },
+          `${formatoFecha(junta.fecha)} · ${junta.lugar || "lugar por confirmar"} · convocada por ${junta.convocada_por || "-"}`),
+      ),
+      junta.abierta
+        ? h("span", { class: "en-directo", title: "Se actualiza sola cada pocos segundos" },
+            h("i", {}), "En directo",
+            h("small", {}, new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", second: "2-digit" })))
+        : h("span", { class: "etiqueta cerrada" }, "Junta cerrada"),
     ),
-    h("p", {}, `${formatoFecha(junta.fecha)} · ${junta.lugar || "lugar por confirmar"} · convocada por ${junta.convocada_por || "-"}`),
-    h("span", { class: "etiqueta " + (junta.abierta ? "abierta" : "cerrada") }, junta.abierta ? "Junta abierta" : "Junta cerrada"),
-    soyVecino && junta.abierta
-      ? h("p", { class: "ayuda" },
-          estoyPresente ? "Estás presente: puedes votar los puntos."
-            : heDelegado ? "Has delegado tu voto."
-            : "Para votar, el presidente tiene que registrar tu asistencia. Si no vas a ir, puedes delegar tu voto.")
-      : null,
+    h("div", { class: "quorum" },
+      h("div", { class: "quorum-texto" },
+        h("span", {}, "Presente y representado"),
+        h("strong", {}, `${quorum.toLocaleString("es-ES", { maximumFractionDigits: 2 })} %`),
+      ),
+      h("div", { class: "barra-apilada" }, h("span", { class: "seg quorum-seg", style: `width:${Math.min(quorum, 100)}%` })),
+    ),
+    estado ? h("p", { class: `estado-vecino ${estado[0]}` }, estado[1]) : null,
   ));
 
   // Asistencia y delegación
@@ -543,58 +845,99 @@ async function vistaJunta(id) {
       ));
     }
   }
-  bloques.push(asistencia);
-
-  // Orden del día y votaciones
-  const orden = h("div", { class: "tarjeta" }, h("h2", {}, "Orden del día y votaciones"));
+  // Orden del día y votaciones (va antes que la asistencia: en el móvil es lo primero que se busca)
+  const num = (n) => Number(n).toLocaleString("es-ES", { maximumFractionDigits: 2 });
+  const orden = h("div", { class: "tarjeta" },
+    h("div", { class: "titulo-seccion" },
+      h("h2", {}, "Orden del día y votaciones"),
+      junta.abierta && estoyPresente && votosPendientes
+        ? h("span", { class: "contador-pendientes" }, `${votosPendientes} pendiente${votosPendientes === 1 ? "" : "s"}`)
+        : null,
+    ),
+  );
   junta.puntos.forEach((p, i) => {
     const r = p.resultado;
-    const fila = (clave, color) => [
-      h("span", {}, ETIQUETAS_SENTIDO[clave]),
-      h("div", { class: "barra" }, h("span", { style: `width:${Math.min(r[clave].coeficiente, 100)}%;background:${color}` })),
-      h("span", { class: "ayuda", style: "margin:0" }, `${r[clave].votos} voto${r[clave].votos === 1 ? "" : "s"} · ${r[clave].coeficiente} %`),
-    ];
-    const bloque = h("div", { class: "punto" },
-      h("h3", {}, `${i + 1}. ${p.titulo} `,
-        h("span", { class: "etiqueta " + (r.aprobado ? "abierta" : "cerrada") },
-          junta.abierta ? (r.aprobado ? "va aprobado" : "no aprobado por ahora") : (r.aprobado ? "APROBADO" : "NO APROBADO"))),
-      p.descripcion ? h("p", { class: "ayuda" }, p.descripcion) : null,
-      h("div", { class: "barras" }, fila("a_favor", "var(--verde)"), fila("en_contra", "var(--rojo)"), fila("abstencion", "var(--gris)")),
+    const veredicto = junta.abierta
+      ? (r.votos_emitidos ? (r.aprobado ? ["si", "Va aprobado"] : ["no", "No aprobado por ahora"]) : ["neutro", "Sin votos"])
+      : (r.aprobado ? ["si", "Aprobado"] : ["no", "No aprobado"]);
+    const bloque = h("div", { class: "punto-voto" },
+      h("div", { class: "punto-cab" },
+        h("span", { class: "punto-num" }, String(i + 1)),
+        h("div", { class: "punto-titulo" },
+          h("h3", {}, p.titulo),
+          p.descripcion ? h("p", { class: "ayuda" }, p.descripcion) : null,
+        ),
+        h("span", { class: `veredicto ${veredicto[0]}` }, veredicto[1]),
+      ),
+      h("div", { class: "barra-apilada" },
+        SENTIDOS.map((k) => r[k].coeficiente > 0
+          ? h("span", { class: `seg ${k}`, style: `width:${Math.min(r[k].coeficiente, 100)}%`, title: `${ETIQUETAS_SENTIDO[k]}: ${num(r[k].coeficiente)} %` })
+          : null),
+      ),
+      h("div", { class: "leyenda-resultado" },
+        SENTIDOS.map((k) => h("span", {},
+          h("i", { class: `punto-color ${k}` }),
+          `${ETIQUETAS_SENTIDO[k]} `, h("strong", {}, `${num(r[k].coeficiente)} %`),
+          h("small", {}, ` · ${r[k].votos} voto${r[k].votos === 1 ? "" : "s"}`))),
+      ),
     );
-    if (junta.abierta && estoyPresente) {
-      const titulares = [{ id: yo, nombre: "Mi voto" }, ...meDelegaron.map((d) => ({ id: d.id, nombre: `En nombre de ${d.nombre}` }))];
+
+    if (junta.abierta) {
       for (const t of titulares) {
         if (p.votantes.includes(t.id)) {
-          bloque.append(h("p", { class: "ayuda" }, `${t.nombre}: ya votado ✓`));
+          const sentido = votoRecordado(id, p.id, t.id);
+          bloque.append(h("div", { class: "voto-hecho" },
+            icono("voto"),
+            h("span", {}, h("strong", {}, `${t.nombre}: `), sentido ? ETIQUETAS_SENTIDO[sentido] : "registrado"),
+          ));
           continue;
         }
+        const opciones = h("div", { class: "opciones-voto" });
         const votar = (sentido) => async () => {
+          opciones.querySelectorAll("button").forEach((b) => { b.disabled = true; });
           const cuerpo = { sentido };
           if (t.id !== yo) cuerpo.en_nombre_de = t.id;
-          if (await intentar(() => api("juntas", `/juntas/${id}/puntos/${p.id}/votos`, { metodo: "POST", cuerpo }), "Voto registrado")) recargar();
+          if (await intentar(() => api("juntas", `/juntas/${id}/puntos/${p.id}/votos`, { metodo: "POST", cuerpo }),
+            `Voto registrado: ${ETIQUETAS_SENTIDO[sentido]}`)) {
+            recordarVoto(id, p.id, t.id, sentido);
+          }
+          recargar();
         };
-        bloque.append(h("div", { class: "botones" },
-          h("span", { class: "ayuda", style: "margin:6px 6px 0 0" }, `${t.nombre}:`),
-          h("button", { class: "favor pequeno", onclick: votar("a_favor") }, "A favor"),
-          h("button", { class: "contra pequeno", onclick: votar("en_contra") }, "En contra"),
-          h("button", { class: "abstencion pequeno", onclick: votar("abstencion") }, "Abstención"),
-        ));
+        opciones.append(
+          h("button", { class: "voto favor", onclick: votar("a_favor") }, icono("si"), "A favor"),
+          h("button", { class: "voto contra", onclick: votar("en_contra") }, icono("no"), "En contra"),
+          h("button", { class: "voto abstencion", onclick: votar("abstencion") }, icono("neutro"), "Abstención"),
+        );
+        bloque.append(h("div", { class: "zona-voto" }, h("p", { class: "zona-voto-titular" }, t.nombre), opciones));
       }
     }
     orden.append(bloque);
   });
   bloques.push(orden);
+  bloques.push(asistencia);
 
   // Acta
   if (junta.tiene_acta) {
     let acta;
     if (await intentar(async () => { acta = await api("juntas", `/juntas/${id}/acta`); })) {
-      bloques.push(h("div", { class: "tarjeta" },
-        h("div", { class: "botones", style: "justify-content:space-between" },
-          h("h2", {}, "Acta"),
-          h("button", { class: "ambar", onclick: () => descargarPdf(id) }, "Descargar PDF"),
+      let comunidad = null;
+      try { comunidad = await api("comunidades", `/comunidades/${junta.comunidad_id}`); } catch (e) { /* la dirección es opcional */ }
+      bloques.push(h("div", { class: "tarjeta tarjeta-acta" },
+        h("div", { class: "acta-acciones" },
+          h("div", {},
+            h("h2", {}, "Acta de la junta"),
+            h("p", { class: "ayuda" }, "Generada automáticamente al cerrar la junta, con los resultados ponderados."),
+          ),
+          h("div", { class: "botones" },
+            h("button", { class: "secundario", onclick: () => window.print() }, icono("imprimir"), "Imprimir"),
+            h("button", { class: "ambar", onclick: () => descargarPdf(id) }, icono("descarga"), "Descargar PDF"),
+          ),
         ),
-        h("pre", { class: "acta" }, acta.contenido),
+        documentoActa(junta, acta, vecinos, comunidad, nombre),
+        h("details", { class: "acta-texto" },
+          h("summary", {}, "Ver el texto plano del acta"),
+          h("pre", { class: "acta" }, acta.contenido),
+        ),
       ));
     }
   } else if (soyPresidente) {
@@ -614,6 +957,153 @@ async function vistaJunta(id) {
   app.replaceChildren(
     migas(["Mis comunidades", () => vistaComunidades()], [junta.comunidad, () => vistaComunidad(junta.comunidad_id)], [`Junta ${junta.tipo}`]),
     ...bloques,
+  );
+  if (junta.abierta) programarRefresco(id);
+}
+
+// ----------------------------------------------------------------------------
+// Actualización automática de la junta abierta
+// ----------------------------------------------------------------------------
+
+const SEGUNDOS_REFRESCO = 4;
+const refresco = { temporizador: null, generacion: 0 };
+
+/** Corta el refresco pendiente. Cada vista lo llama al pintarse. */
+function detenerRefresco() {
+  clearTimeout(refresco.temporizador);
+  refresco.temporizador = null;
+  refresco.generacion++;
+}
+
+function programarRefresco(juntaId) {
+  clearTimeout(refresco.temporizador);
+  refresco.temporizador = setTimeout(() => {
+    // No se repinta mientras el usuario escribe o elige algo (p. ej. delegar el voto)
+    const foco = document.activeElement;
+    const escribiendo = foco && app.contains(foco) && ["INPUT", "SELECT", "TEXTAREA"].includes(foco.tagName);
+    if (escribiendo || document.hidden) programarRefresco(juntaId);
+    else vistaJunta(juntaId, true);
+  }, SEGUNDOS_REFRESCO * 1000);
+}
+
+// La API dice quién ha votado pero no qué. Lo recordamos en esta pestaña para
+// poder enseñar "Tu voto: A favor" después de votar.
+function recordarVoto(juntaId, puntoId, titularId, sentido) {
+  sessionStorage.setItem(`actafacil_voto_${juntaId}_${puntoId}_${titularId}`, sentido);
+}
+
+function votoRecordado(juntaId, puntoId, titularId) {
+  return sessionStorage.getItem(`actafacil_voto_${juntaId}_${puntoId}_${titularId}`);
+}
+
+// ----------------------------------------------------------------------------
+// Acta en formato documento
+// ----------------------------------------------------------------------------
+
+const SENTIDOS = ["a_favor", "en_contra", "abstencion"];
+
+/**
+ * Saca del texto del acta quién votó qué en cada punto. La API da los totales
+ * por punto pero no los nombres, que solo aparecen en el texto: "(Ana, Bruno)".
+ */
+function nombresPorPunto(contenido) {
+  const claves = { "A favor": "a_favor", "En contra": "en_contra", "Abstención": "abstencion" };
+  const puntos = [];
+  let enOrden = false;
+  let actual = null;
+  for (const linea of contenido.split("\n")) {
+    if (linea.startsWith("ORDEN DEL DÍA")) { enOrden = true; continue; }
+    if (!enOrden) continue;
+    if (/^\d+\. /.test(linea)) { actual = {}; puntos.push(actual); continue; }
+    const m = linea.match(/^\s+(A favor|En contra|Abstención):.*\((.+)\)\s*$/);
+    if (actual && m) actual[claves[m[1]]] = m[2].split(", ");
+  }
+  return puntos;
+}
+
+function documentoActa(junta, acta, vecinos, comunidad, nombreDe) {
+  const porId = new Map(vecinos.map((v) => [v.id, v]));
+  const coef = (vid) => (porId.get(vid)?.vivienda?.coeficiente ?? 0);
+  const piso = (vid) => porId.get(vid)?.vivienda?.piso ?? "—";
+  const num = (n) => Number(n).toLocaleString("es-ES", { maximumFractionDigits: 2 });
+  const nombres = nombresPorPunto(acta.contenido || "");
+  const total = comunidad?.coeficiente_total ?? 100;
+  const presente = [...junta.asistentes, ...junta.representados].reduce((s, p) => s + coef(p.id), 0);
+  const fecha = new Date(junta.fecha);
+  const dato = (etiqueta, valor) => h("div", {}, h("dt", {}, etiqueta), h("dd", {}, valor));
+  const fila = (persona, asistencia) => h("tr", {},
+    h("td", {}, persona.nombre),
+    h("td", {}, piso(persona.id)),
+    h("td", { class: "num" }, `${num(coef(persona.id))} %`),
+    h("td", {}, asistencia),
+  );
+
+  return h("article", { class: "acta-doc" },
+    h("header", { class: "acta-cab" },
+      h("p", { class: "acta-tipo" }, `Acta de la junta ${junta.tipo} de propietarios`),
+      h("h3", { class: "acta-titulo" }, junta.comunidad),
+      comunidad?.direccion ? h("p", { class: "acta-dir" }, comunidad.direccion) : null,
+    ),
+    h("dl", { class: "acta-datos" },
+      dato("Fecha", fecha.toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long", year: "numeric" })),
+      dato("Hora", fecha.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }) + " h"),
+      dato("Lugar", junta.lugar || "—"),
+      dato("Convocada por", junta.convocada_por ? `${junta.convocada_por} (presidencia)` : "—"),
+    ),
+
+    h("section", { class: "acta-seccion" },
+      h("h4", {}, "Asistentes y representados"),
+      h("table", { class: "acta-tabla" },
+        h("thead", {}, h("tr", {},
+          h("th", {}, "Propietario"), h("th", {}, "Vivienda"), h("th", { class: "num" }, "Coeficiente"), h("th", {}, "Asistencia"))),
+        h("tbody", {},
+          junta.asistentes.map((a) => fila(a, "Presente")),
+          junta.representados.map((r) => fila(r, `Representado por ${nombreDe(r.delegado_id)}`)),
+        ),
+        h("tfoot", {}, h("tr", {},
+          h("td", { colspan: "2" }, "Total presente y representado"),
+          h("td", { class: "num" }, `${num(presente)} %`),
+          h("td", {}, `de ${num(total)} %`),
+        )),
+      ),
+    ),
+
+    h("section", { class: "acta-seccion" },
+      h("h4", {}, "Orden del día y acuerdos"),
+      junta.puntos.map((p, i) => {
+        const r = p.resultado;
+        const quien = nombres[i] || {};
+        return h("div", { class: "acta-punto" },
+          h("div", { class: "acta-punto-cab" },
+            h("h5", {}, `${i + 1}. ${p.titulo}`),
+            h("span", { class: "veredicto " + (r.aprobado ? "si" : "no") }, r.aprobado ? "Aprobado" : "No aprobado"),
+          ),
+          p.descripcion ? h("p", { class: "acta-desc" }, p.descripcion) : null,
+          h("div", { class: "barra-apilada" },
+            SENTIDOS.map((k) => r[k].coeficiente > 0
+              ? h("span", { class: `seg ${k}`, style: `width:${Math.min(r[k].coeficiente, 100)}%`, title: `${ETIQUETAS_SENTIDO[k]}: ${num(r[k].coeficiente)} %` })
+              : null),
+          ),
+          h("table", { class: "acta-votos" }, h("tbody", {},
+            SENTIDOS.map((k) => h("tr", {},
+              h("td", {}, h("i", { class: `punto-color ${k}` }), ETIQUETAS_SENTIDO[k]),
+              h("td", { class: "num" }, `${r[k].votos} voto${r[k].votos === 1 ? "" : "s"}`),
+              h("td", { class: "num fuerte" }, `${num(r[k].coeficiente)} %`),
+              h("td", { class: "nombres" }, (quien[k] || []).join(", ") || "—"),
+            )),
+          )),
+        );
+      }),
+    ),
+
+    h("footer", { class: "acta-pie" },
+      h("div", { class: "firmas" },
+        h("div", { class: "firma" }, h("span", { class: "linea" }), "El presidente / La presidenta",
+          junta.convocada_por ? h("small", {}, junta.convocada_por) : null),
+        h("div", { class: "firma" }, h("span", { class: "linea" }), "El secretario / La secretaria"),
+      ),
+      h("p", { class: "acta-generada" }, `Acta generada por ActaFácil el ${formatoFecha(acta.fecha_generacion)}.`),
+    ),
   );
 }
 
